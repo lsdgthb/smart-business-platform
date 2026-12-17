@@ -1,0 +1,367 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>预算与合同整表 V12</title>
+<style>
+:root{--blue:#2864dc;--ink:#202b3c;--muted:#748197;--line:#dce3ec;--bg:#f4f6f9}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px "Microsoft YaHei",Arial,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100vh}.side{width:198px;background:#142139;color:#c5d0e0;padding:18px 12px;flex-shrink:0}.brand{font-size:15px;font-weight:700;color:white;padding:5px 8px 25px}.logo{display:inline-grid;place-items:center;width:29px;height:29px;border-radius:8px;background:#2864dc;margin-right:8px}.navtitle{font-size:11px;color:#8291a8;padding:13px 10px 7px}.nav{display:block;text-decoration:none;color:#c1ccdb;padding:10px;border-radius:6px;margin:3px 0}.nav.active{background:#2a4165;color:white}.main{flex:1;min-width:0}.top{height:56px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 20px;color:var(--muted);font-size:12px}.content{padding:17px 19px}.head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}.head h1{font-size:21px;margin:0 0 5px}.desc{font-size:12px;color:var(--muted)}.actions{display:flex;gap:6px;flex-wrap:wrap}.btn{border:1px solid #d5deea;background:white;color:#344054;padding:7px 10px;border-radius:6px;font-size:12px}.btn.primary{background:var(--blue);border-color:var(--blue);color:white}.btn.warn{background:#fff8eb;border-color:#f2d39a;color:#98610c}.btn:disabled{opacity:.5}.lock{font-size:11px;background:#f1f4f8;padding:7px 9px;border-radius:5px;color:#59677b}.lock.on{background:#edf8f1;color:#18764b}.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px}.tab{border:0;background:none;padding:9px 15px;color:#68758a;border-bottom:2px solid transparent;font-weight:600}.tab.active{color:var(--blue);border-color:var(--blue)}.tabs .spacer{flex:1}.stats{background:#fff;border:1px solid var(--line);border-radius:7px;padding:8px 12px;margin-bottom:10px;color:#657187;font-size:12px}.stats b{color:#25344a;margin-right:15px}.sheet{background:#fff;border:1px solid #d6dee8;border-radius:8px;overflow:hidden}.sheetbar{padding:9px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.pill{font-size:10px;background:#eff3f8;color:#657187;border-radius:4px;padding:4px 7px;margin-left:6px}.search{border:1px solid #dce3ec;border-radius:5px;padding:7px 8px;width:190px;font-size:12px}.scroll{overflow:auto;max-height:calc(100vh - 260px);min-height:420px}table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;table-layout:fixed;font-size:11px}th{background:#edf2f8;color:#4f5e73;border:1px solid #d7dfe9;padding:7px 5px;text-align:center;min-width:105px;max-width:220px}td{height:36px;border:1px solid #e0e6ed;padding:2px 4px;background:#fff;vertical-align:middle;min-width:105px}.budget thead th{position:sticky;top:0;z-index:5;height:40px}.contract thead .group th{position:sticky;top:0;z-index:6;height:34px}.contract thead .sub th{position:sticky;top:34px;z-index:6;height:38px}.hfilter{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:24px}.hfilter .hname{flex:1;text-align:center;line-height:1.35}.filter-btn{flex:0 0 19px;width:19px;height:19px;border:1px solid transparent;border-radius:3px;background:transparent;color:#64748b;font-size:11px;line-height:16px;padding:0}.filter-btn:hover{background:#e1e9f5;border-color:#cbd7e6}.filter-btn.active{background:#dce9ff;border-color:#9bbcf7;color:#1556bd}.filter-menu{position:absolute;top:calc(100% + 3px);right:3px;width:245px;max-height:350px;overflow:hidden;background:#fff;border:1px solid #cbd5e1;border-radius:7px;box-shadow:0 8px 24px #17203330;z-index:50;text-align:left;font-weight:400;color:#344054}.filter-menu .fm-top{padding:9px;border-bottom:1px solid #e5eaf0}.filter-menu input[type=search]{width:100%;padding:7px 8px;border:1px solid #d8e0ea;border-radius:4px;font-size:11px}.filter-menu .fm-sort{display:flex;gap:5px;padding:7px 9px;border-bottom:1px solid #e5eaf0}.filter-menu .fm-sort button,.filter-menu .fm-actions button{border:1px solid #dce3ec;background:#fff;border-radius:4px;padding:5px 7px;font-size:10px;color:#46556a}.filter-menu .fm-list{max-height:190px;overflow:auto;padding:5px 9px}.filter-menu .fm-item{display:flex;align-items:center;gap:7px;padding:5px 2px;font-size:11px;cursor:pointer}.filter-menu .fm-item input{margin:0}.filter-menu .fm-actions{display:flex;justify-content:space-between;padding:8px 9px;border-top:1px solid #e5eaf0;background:#fafbfd}.filter-menu .fm-actions .apply{background:#2864dc;border-color:#2864dc;color:white}.th-cell{position:relative;overflow:visible}.cell{width:100%;height:27px;min-width:0;border:1px solid transparent;background:transparent;border-radius:2px;padding:3px 4px;color:#27364b;font-size:11px;outline:none}.cell:focus{background:white;border-color:#75a0f2;box-shadow:0 0 0 2px #e7efff}.cell:disabled,.sel:disabled{color:#566274;opacity:1;cursor:not-allowed}.cell.num{text-align:right}.sel{width:100%;height:27px;border:1px solid transparent;background:transparent;border-radius:2px;padding:2px;font-size:11px;color:#27364b}.merge{text-align:center;vertical-align:middle;font-weight:600;color:#344b6e;background:#f4f7fb}.merge.exp{background:#eaf1ff;color:#254c88}.merge.l1{background:#eff4ff;color:#31548b}.merge.l2{background:#eff7f2;color:#315c49}.merge.proj{background:#fbfcfe;color:#35465e}.merge.sticky4{background:#fbfcfe;box-shadow:2px 0 3px #23344d12}.add{display:block;margin:4px auto 0;border:0;border-radius:4px;background:#fff;color:var(--blue);padding:3px 5px;font-size:10px}.sticky1{position:sticky;left:0;z-index:3}.sticky2{position:sticky;left:145px;z-index:3}.sticky3{position:sticky;left:300px;z-index:4}.sticky4{position:sticky;left:465px;z-index:4;background:#fbfcfe;box-shadow:2px 0 4px #23344d18}.budget thead .sticky1,.budget thead .sticky2,.budget thead .sticky3,.budget thead .sticky4{z-index:10;background:#edf2f8}.contract thead .sticky1{z-index:8}.action{text-align:center;min-width:90px}.link{border:0;background:none;color:var(--blue);font-size:10px;padding:3px}.foot{padding:9px 12px;border-top:1px solid var(--line);font-size:11px;color:#788498;display:flex;gap:15px;flex-wrap:wrap}.note{font-size:11px;color:#7e899b;line-height:1.7;margin-top:9px}.modalbg{position:fixed;inset:0;background:#111b2d80;display:none;align-items:center;justify-content:center;padding:18px;z-index:20}.modal{background:white;width:min(650px,96vw);max-height:88vh;overflow:auto;border-radius:10px;box-shadow:0 20px 70px #0003}.mh,.mf{padding:13px 17px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.mb{padding:16px 18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.field label{display:block;font-size:11px;font-weight:600;color:#526075;margin-bottom:5px}.field input,.field select{width:100%;border:1px solid #d9e1eb;border-radius:5px;padding:8px;font-size:12px}.mf{border:0;border-top:1px solid var(--line);justify-content:flex-end;gap:8px;background:#fafbfd}.close{border:0;background:none;font-size:21px;color:#758197}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#172033;color:white;padding:10px 15px;border-radius:7px;display:none;z-index:30}.empty{text-align:center;padding:30px;color:#8994a5}@media(max-width:850px){.side{width:58px;padding:12px 6px}.brand{font-size:0;padding:5px}.brand .logo{margin:0}.navtitle,.nav span{display:none}.nav{text-align:center}.content{padding:12px 8px}.head{display:block}.actions{margin-top:9px}.scroll{max-height:calc(100vh - 320px)}}
+
+<style>
+/* V12 refinements */
+.seq{position:sticky;left:0;z-index:5;text-align:center;background:#f7f9fc;min-width:55px}
+.budget .sticky1{left:55px}.budget .sticky2{left:173px}.budget .sticky3{left:303px}.budget .sticky4{left:438px}
+.budget thead .sticky1,.budget thead .sticky2,.budget thead .sticky3,.budget thead .sticky4{z-index:11;background:#edf2f8}
+.budget td.merge{font-size:10px;padding:2px}.budget .merge .sel{font-size:10px}
+.cell.num{text-align:right;font-variant-numeric:tabular-nums}
+.longtext{min-height:30px;height:32px;resize:vertical;white-space:pre-wrap;line-height:1.35}
+.formula{background:#f3f7ff;color:#244f91;text-align:right;font-weight:700;padding-right:9px;font-variant-numeric:tabular-nums}
+.contract-search{min-width:160px}
+.date-range{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+.date-range label{font-size:10px;color:#64748b}.date-range input{display:block;width:100%;padding:5px;border:1px solid #d8e0ea;border-radius:4px;margin-top:3px}
+.contract .group th,.contract .sub th{background:#eaf0f7}
+.contract td textarea{min-width:180px}
+</style>
+<style>
+.v11-category-readonly{background:#f4f7fb;color:#334155;font-weight:600}
+.muted{color:#9aa6b2;font-size:11px}
+.budget .add{display:block;margin:5px 0 0;padding:2px 5px;font-size:10px}
+</style>
+</head><body>
+<div class="app"><aside class="side"><div class="brand"><span class="logo">D</span><span>数智经营平台</span></div><div class="navtitle">业务数据填报</div><a class="nav active" href="#" id="navB">▦　<span>预算填报</span></a><a class="nav" href="#" id="navC">▤　<span>合同履约表</span></a><div class="navtitle">协作与智能</div><a class="nav" href="#" id="share">↗　<span>生成填报链接</span></a><a class="nav" href="#" id="ai">✧　<span>AI 问数（规划中）</span></a></aside>
+<main class="main"><header class="top"><span>业务数据填报　/　<b id="crumb">预算填报</b></span><span>年度数据　·　Excel 在线整表</span></header><div class="content">
+<div class="head"><div><h1 id="title">预算填报表</h1><div class="desc" id="desc">按年度查看预算；相同费用大类、一级分类、二级分类自动纵向合并。</div></div><div class="actions"><span class="lock" id="lock">🔒 只读模式</span><button class="btn primary" id="toggleEdit">开启编辑</button><button class="btn" id="addYear">＋ 年度</button><button class="btn primary" id="saveData" disabled>保存</button><button class="btn" id="addContract" onclick="addContract()">＋新增合同</button><button class="btn" id="export">导出当前表</button></div></div>
+<div class="tabs" id="years"></div><div class="stats" id="stats"></div>
+<section class="sheet"><div class="sheetbar"><div><b id="sheetTitle">预算项目与月度合同明细整表</b><span class="pill">合并单元格</span><span class="pill">列头筛选</span><span class="pill">冻结表头/关键识别列</span></div><div><input class="search" id="search" placeholder="搜索当前年度数据"><button class="btn" id="clear">清除</button></div></div><div class="scroll" id="grid"></div><div class="foot"><span id="rowCount"></span><span id="editHint">只读模式；开启编辑需密码</span><span>长表可横向、纵向滚动；预算冻结分类及项目名称；合同按合同合并展示</span></div></section>
+<div class="note" id="note">说明：当前原型为单人编辑演示；多人同时编辑、冲突检测、记录锁定与版本合并列入后续正式系统设计。采购分类及监管枚举暂保留当前值，后续与主数据同步。</div></div></main></div>
+<div class="modalbg" id="modal"><div class="modal"><div class="mh"><b id="mtitle">新增</b><button class="close" id="x">×</button></div><div class="mb" id="mbody"></div><div class="mf"><button class="btn" id="cancel">取消</button><button class="btn primary" id="save">保存</button></div></div></div><div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const E={
+ expense:['资本性支出','费用性支出'],
+ l1:['1-运维费','2-通讯费','3-公杂费','4-系统建设','5-基础设施集成建设','6-标准化软件','7-办公设备'],
+ l2:['1.1-信息系统运维','1.2-信息安全运维','1.3-基础设施运维','2.1-专线','2.2-座机、宽带','2.3-移动办公流量费','3.1-打印耗材','3.2-低值易耗品','4.1-开发测试（存量）','4.2-开发测试（新增）'],
+ it:['信创替代建设','基础设施运维','（邮电、公杂）','信息安全','系统运维与工具','IT治理','数据能力建设'],
+ group:['数字租赁组','AI应用组','数据组','应用运维组','pmo组','保障组'],
+ pay:['已支付','已计提','无需支付'], stock:['存量','新增'],
+ archive:['已归档','未归档'], state:['已结项','未结项'], exposure:['是','否'],
+ major:['IT耗材','IT基础设施','IT技术人力外包服务','大类','技术服务','应用系统','咨询服务'],
+ minor:['安全服务','标准化软件','标准化硬件','测试服务','小类','邮电服务','云服务','运维服务'],
+ five:['IT治理(包含项目与质量管理)','基础设施与运维管理','技术中台','数据中台','信息安全','业务中台(含应用建设及运维)','邮电、公杂'],
+ tb1:['电子设备采购投入','基础设施建设投入','其他','软件采购投入','未归档','系统开发项目投入','系统运营投入','信息科技咨询投入','T-B-1 (1)'],
+ tb2:['T-B-1 (2)','安全服务类','开发测试类','未结项','运行维护类咨询规划类'],
+ tb3:['T-B-1 (3)','信息安全费用','原件2份'],
+ month:Array.from({length:12},(_,i)=>(i+1)+'月'),
+ stage:['第一阶段','第二阶段','第三阶段']
+};
+
+const BUDGET_CATEGORY_TREE = [
+ {expense:'费用性支出', levels:[
+  {l1:'1-运维费', l2:['1.1-信息系统运维','1.2-信息安全运维','1.3-基础设施运维']},
+  {l1:'2-通讯费', l2:['2.1-专线','2.2-座机、宽带','2.3-移动办公流量费']},
+  {l1:'3-公杂费', l2:['3.1-打印耗材','3.2-低值易耗品']}
+ ]},
+ {expense:'资本性支出', levels:[
+  {l1:'4-系统建设', l2:['4.1-开发测试（存量）','4.2-开发测试（新增）']},
+  {l1:'5-基础设施集成建设', l2:[]},
+  {l1:'6-标准化软件', l2:[]},
+  {l1:'7-办公设备', l2:[]}
+ ]}
+];
+const l2ByL1={
+ '1-运维费':['1.1-信息系统运维','1.2-信息安全运维','1.3-基础设施运维'],
+ '2-通讯费':['2.1-专线','2.2-座机、宽带','2.3-移动办公流量费'],
+ '3-公杂费':['3.1-打印耗材','3.2-低值易耗品'],
+ '4-系统建设':['4.1-开发测试（存量）','4.2-开发测试（新增）'],
+ '5-基础设施集成建设':[], '6-标准化软件':[], '7-办公设备':[]
+};
+let year=2026, mode='budget', edit=false, dirty=false, query='', filters={}, dateRanges={}, sortState=null, saveFn=null, editExpiresAt=0;
+const STORAGE_KEY='budget_contract_prototype_v12';
+const money=v=>{if(v===''||v===null||v===undefined)return '';const n=Number(v);return Number.isFinite(n)?n.toFixed(2):v};
+const num=v=>Number(v||0);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=prefix=>prefix+Date.now()+Math.floor(Math.random()*1000);
+function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';clearTimeout(window._toast);window._toast=setTimeout(()=>$('toast').style.display='none',2400)}
+function markDirty(){dirty=true;updateSaveUI()}
+function updateSaveUI(){const b=$('saveData');if(b){b.disabled=!dirty;b.textContent=dirty?'保存 *':'保存'}}
+function loadSavedData(){try{const x=localStorage.getItem(STORAGE_KEY);if(!x)return;const v=JSON.parse(x);if(v.B&&v.contracts){B=v.B;contracts=v.contracts;years=v.years||years;year=v.year||year}}catch(e){console.warn(e)}}
+function saveAll(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({B,contracts,years,year}));dirty=false;updateSaveUI();toast('保存成功：已保存到当前浏览器')}catch(e){toast('保存失败，请检查浏览器存储空间')}}
+function moneyInput(v,k,key){return `<input class="cell num" type="number" step="0.01" data-${k}="${esc(key)}" value="${esc(money(v))}" ${edit?'':'disabled'}>`}
+function inp(v,k,key,type='text',extra=''){return `<input class="cell ${type==='number'?'num':''}" type="${type}" ${type==='number'?'step="0.01"':''} data-${k}="${esc(key)}" value="${esc(type==='number'?money(v):v)}" ${edit?'':'disabled'} ${extra}>`}
+function textarea(v,k,key){return `<textarea class="cell longtext" data-${k}="${esc(key)}" ${edit?'':'disabled'}>${esc(v||'')}</textarea>`}
+function sel(v,k,key,opts,locked=false){return `<select class="sel" data-${k}="${esc(key)}" ${edit&&!locked?'':'disabled'}><option value=""></option>${opts.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
+function searchableContractNo(v,id){return `<input class="cell contract-search" list="contract-options" data-d="${esc(id)}|number" value="${esc(v||'')}" placeholder="搜索并选择合同编号" ${edit?'':'disabled'}><datalist id="contract-options">${contracts.map(c=>`<option value="${esc(c.no)}">${esc(c.name||'')}</option>`).join('')}</datalist>`}
+function header(key,label){return `<th class="th-cell"><div class="hfilter"><span class="hname">${label}</span><button class="filter-btn ${filters[key]?'active':''}" data-open-filter="${key}" title="筛选/排序">▼</button></div></th>`}
+function valuesFor(key){const src=mode==='budget'?B[year].flatMap(p=>p.details.map(d=>({...p,...d}))):contracts.flatMap(c=>c.stages.map(st=>({...c,...st})));return [...new Set(src.map(x=>String(x[key]??'（空白）')))].sort((a,b)=>a.localeCompare(b,'zh-CN',{numeric:true}))}
+function passFilters(obj){return Object.entries(filters).every(([k,v])=>!v||!v.length||v.includes(String(obj[k]??'（空白）')))&&Object.entries(dateRanges).every(([k,r])=>!r||((!r.from||String(obj[k]||'')>=r.from)&&(!r.to||String(obj[k]||'')<=r.to)))}
+function showFilterMenu(key,button){
+ document.querySelectorAll('.filter-menu').forEach(x=>x.remove());
+ const vals=valuesFor(key),chosen=filters[key]?new Set(filters[key]):new Set(vals),th=button.closest('th'),dateMode=/date|sign|expiry|writeoff/i.test(key);
+ const menu=document.createElement('div');menu.className='filter-menu';
+ menu.innerHTML=`<div class="fm-top"><input type="search" placeholder="搜索选项..." class="fm-search">${dateMode?`<div class="date-range"><label>开始日期<input type="date" class="range-from" value="${dateRanges[key]?.from||''}"></label><label>结束日期<input type="date" class="range-to" value="${dateRanges[key]?.to||''}"></label></div>`:''}</div><div class="fm-sort"><button data-sort="asc">升序排序</button><button data-sort="desc">降序排序</button></div><div class="fm-list">${vals.map(v=>`<label class="fm-item" data-value="${esc(v)}"><input type="checkbox" ${chosen.has(v)?'checked':''}><span>${esc(v)}</span></label>`).join('')||'<div>暂无选项</div>'}</div><div class="fm-actions"><button data-clear>清除筛选</button><div><button data-cancel>取消</button> <button class="apply" data-apply>确定</button></div></div>`;
+ th.appendChild(menu);
+ menu.querySelector('.fm-search').oninput=e=>{const q=e.target.value.toLowerCase();menu.querySelectorAll('.fm-item').forEach(x=>x.style.display=x.dataset.value.toLowerCase().includes(q)?'flex':'none')};
+ menu.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{sortState={key,dir:b.dataset.sort};menu.remove();render()});
+ menu.querySelector('[data-clear]').onclick=()=>{delete filters[key];delete dateRanges[key];menu.remove();render()};
+ menu.querySelector('[data-cancel]').onclick=()=>menu.remove();
+ menu.querySelector('[data-apply]').onclick=()=>{const picked=[...menu.querySelectorAll('.fm-item input:checked')].map(x=>x.closest('.fm-item').dataset.value);if(picked.length===vals.length||!picked.length)delete filters[key];else filters[key]=picked;if(dateMode){const from=menu.querySelector('.range-from')?.value||'',to=menu.querySelector('.range-to')?.value||'';if(from||to)dateRanges[key]={from,to};else delete dateRanges[key]}menu.remove();render()};
+ setTimeout(()=>{const close=e=>{if(!menu.contains(e.target)&&e.target!==button){menu.remove();document.removeEventListener('mousedown',close)}};document.addEventListener('mousedown',close)},0)
+}
+function tabs(){
+ const el=$('years');if(mode==='contract'){el.style.display='none';return}
+ el.style.display='flex';el.innerHTML=years.map(y=>`<button class="tab ${y===year?'active':''}" data-y="${y}">${y}年</button>`).join('')+`<span class="spacer"></span><button class="btn" id="newYear">＋新增年度</button>`;
+ document.querySelectorAll('[data-y]').forEach(b=>b.onclick=()=>{year=+b.dataset.y;filters={};dateRanges={};query='';$('search').value='';render()});
+ $('newYear').onclick=()=>{if(!edit)return toast('请先开启编辑权限');const y=Math.max(...years)+1;years.push(y);B[y]=[];year=y;markDirty();render()}
+}
+function refreshCommon(){
+ tabs();$('navB').classList.toggle('active',mode==='budget');$('navC').classList.toggle('active',mode==='contract');
+ $('lock').classList.toggle('on',edit);$('lock').textContent=edit?'🔓 编辑权限有效':'🔒 只读模式';$('toggleEdit').textContent=edit?'关闭编辑':'开启编辑';$('toggleEdit').className=edit?'btn warn':'btn primary';
+ $('editHint').textContent=edit?`编辑权限有效至 ${new Date(editExpiresAt).toLocaleTimeString()}`:'只读模式；开启编辑需密码';
+ $('addYear').style.display=mode==='budget'?'':'none';$('addContract').style.display=mode==='contract'?'':'none';
+}
+function budget(){
+ $('title').textContent='预算填报表';$('crumb').textContent='预算填报';
+ $('desc').textContent='每个年度自动展示完整分类结构；费用性支出对应一级分类1-3，资本性支出对应一级分类4-7；所有分类固定只读，仅可在分类下新增项目。金额单位：元，保留两位小数。';
+ $('sheetTitle').textContent=year+'年度预算整表';
+ const f=[
+ ['seq','序号'],['expense','费用大类'],['l1','项目一级分类'],['l2','项目二级分类'],['project','项目/事项名称'],['group','组别'],['owner','负责人'],['stock','存量/新增'],
+ ['lastYearExecuted','上一年度已执行金额'],['projectAmount','项目金额'],['approval','立项金额'],['expected','本年度预计支出（公式）'],
+ ['q1','一季度'],['q2','二季度'],['q3','三季度'],['q4','四季度'],['explain','预算金额说明'],
+ ['fixed','固定资产预算金额（不含税）'],['fixedExplain','固定资产预算说明'],['fixedExecution','固定资产金额执行金额'],['remark','备注'],
+ ['month','月份'],['number','合同编号'],['name','合同名称'],['status','支付状态'],['date','支付日期'],['amount','支付金额'],
+ ['writeoffDate','核销时间'],['writeoffAmount','核销金额'],['contractBudgetTotal','预算合计（按合同汇总）'],['includeBudget','纳入当年预算金额（公式）'],['budgetRemark','预算执行备注']
+ ];
+ const all=B[year]||(B[year]=[]);
+ let rows=[];
+ const blankDetail=()=>({id:'',month:'',number:'',name:'',status:'',date:'',amount:''});
+ // Render every predefined category in every year, even when there are no projects yet.
+ for(const expenseNode of BUDGET_CATEGORY_TREE){
+  for(const level1 of expenseNode.levels){
+   const children=level1.l2.length?level1.l2:[''];
+   for(const level2 of children){
+    const projects=all.filter(p=>p.expense===expenseNode.expense&&p.l1===level1.l1&&(p.l2||'')===level2);
+    if(projects.length){
+     for(const p of projects){
+      const details=p.details&&p.details.length?p.details:[blankDetail()];
+      for(const d of details)rows.push({p,d,expense:expenseNode.expense,l1:level1.l1,l2:level2,placeholder:false});
+     }
+    }else{
+     const pid=`__empty_${expenseNode.expense}_${level1.l1}_${level2}`;
+     const p={id:pid,expense:expenseNode.expense,l1:level1.l1,l2:level2,project:'',details:[],group:'',owner:'',stock:'',lastYearExecuted:'',projectAmount:'',approval:'',q1:'',q2:'',q3:'',q4:'',explain:'',fixed:'',fixedExplain:'',fixedExecution:'',remark:'',writeoffDate:'',writeoffAmount:'',budgetRemark:''};
+     rows.push({p,d:blankDetail(),expense:expenseNode.expense,l1:level1.l1,l2:level2,placeholder:true});
+    }
+   }
+  }
+ }
+ // Search and filters narrow records; empty category rows remain visible when no search/filter is applied.
+ if(query||Object.keys(filters).length||Object.keys(dateRanges).length){
+  rows=rows.filter(r=>{
+   const obj={...r.p,...r.d,expense:r.expense,l1:r.l1,l2:r.l2};
+   const txt=Object.values(obj).join(' ').toLowerCase();
+   return (!query||txt.includes(query))&&passFilters(obj);
+  });
+ }
+ const widths=[55,118,130,135,175,100,95,90,125,110,110,140,85,85,85,85,170,130,160,140,130,72,150,165,105,115,120,110,110,145,150,140];
+ let out=`<table class="budget"><colgroup>${widths.map(w=>`<col style="width:${w}px">`).join('')}<col style="width:115px"></colgroup><thead><tr>${f.map(x=>header(x[0],x[1])).join('')}<th>操作</th></tr></thead><tbody>`;
+ function span(i,level){
+  let n=0,base=rows[i];
+  for(let j=i;j<rows.length;j++){
+   const q=rows[j];
+   if(level>=0&&q.expense!==base.expense)break;
+   if(level>=1&&(q.expense!==base.expense||q.l1!==base.l1))break;
+   if(level>=2&&(q.expense!==base.expense||q.l1!==base.l1||q.l2!==base.l2))break;
+   if(level===3&&q.p.id!==base.p.id)break;
+   n++;
+  }
+  return n;
+ }
+ let projectSeq=0;
+ rows.forEach((r,i)=>{
+  const p=r.p,d=r.d,prev=rows[i-1];
+  const first={
+   e:!prev||prev.expense!==r.expense,
+   l1:!prev||prev.expense!==r.expense||prev.l1!==r.l1,
+   l2:!prev||prev.expense!==r.expense||prev.l1!==r.l1||prev.l2!==r.l2,
+   p:!prev||prev.p.id!==p.id
+  };
+  out+='<tr>';
+  if(first.p&&!r.placeholder)projectSeq++;
+  if(first.p)out+=`<td class="seq" rowspan="${span(i,3)}">${r.placeholder?'':projectSeq}</td>`;
+  if(first.e)out+=`<td class="merge exp sticky1" rowspan="${span(i,0)}">${esc(r.expense)}</td>`;
+  if(first.l1){
+   const l1HasChildren=BUDGET_CATEGORY_TREE.some(x=>x.expense===r.expense&&x.levels.some(y=>y.l1===r.l1&&y.l2.length));
+   out+=`<td class="merge l1 sticky2" rowspan="${span(i,1)}">${esc(r.l1)}${l1HasChildren?'':`<button class="add" data-add-project="${encodeURIComponent(r.expense)}|${encodeURIComponent(r.l1)}|">＋新增项目</button>`}</td>`;
+  }
+  if(first.l2){
+   out+=`<td class="merge l2 sticky3" rowspan="${span(i,2)}">${r.l2?esc(r.l2):'<span class="muted">—</span>'}${r.l2?`<button class="add" data-add-project="${encodeURIComponent(r.expense)}|${encodeURIComponent(r.l1)}|${encodeURIComponent(r.l2)}">＋新增项目</button>`:''}</td>`;
+  }
+  if(first.p&&!r.placeholder){
+   const n=span(i,3);
+   out+=`<td class="merge proj sticky4" rowspan="${n}">${inp(p.project,'p',p.id+'|project')}</td>`;
+   for(const k of ['group','owner','stock','lastYearExecuted','projectAmount','approval','expected','q1','q2','q3','q4','explain','fixed','fixedExplain','fixedExecution','remark']){
+    let value=p[k]||'';
+    if(k==='expected')value=p.details.reduce((a,d)=>a+num(d.amount),0);
+    const content=k==='group'?sel(value,'p',p.id+'|'+k,E.group):k==='stock'?sel(value,'p',p.id+'|'+k,E.stock):k==='explain'||k==='fixedExplain'||k==='remark'?textarea(value,'p',p.id+'|'+k):['lastYearExecuted','projectAmount','approval','expected','q1','q2','q3','q4','fixed','fixedExecution'].includes(k)?moneyInput(value,'p',p.id+'|'+k):inp(value,'p',p.id+'|'+k);
+    out+=`<td rowspan="${n}">${content}</td>`;
+   }
+  }else if(first.p&&r.placeholder){
+   out+=`<td class="merge proj sticky4" rowspan="1"><span class="muted">待新增项目</span></td>`;
+   for(const k of ['group','owner','stock','lastYearExecuted','projectAmount','approval','expected','q1','q2','q3','q4','explain','fixed','fixedExplain','fixedExecution','remark'])out+=`<td><span class="muted">—</span></td>`;
+  }
+  if(!r.placeholder){
+   out+=`<td>${sel(d.month,'d',d.id+'|month',E.month)}</td><td>${searchableContractNo(d.number,d.id)}</td><td>${inp(d.name,'d',d.id+'|name')}</td><td>${sel(d.status,'d',d.id+'|status',E.pay)}</td><td>${inp(d.date,'d',d.id+'|date','date')}</td><td>${moneyInput(d.amount,'d',d.id+'|amount')}</td>`;
+   if(first.p){
+    const n=span(i,3);
+    out+=`<td rowspan="${n}">${inp(p.writeoffDate,'p',p.id+'|writeoffDate','date')}</td><td rowspan="${n}">${moneyInput(p.writeoffAmount,'p',p.id+'|writeoffAmount')}</td>`;
+    const contractTotal=[...new Set(p.details.map(d=>d.number).filter(Boolean))].reduce((a,no)=>{const c=contracts.find(x=>x.no===no);return a+num(c?.price)},0);
+    out+=`<td rowspan="${n}" class="formula">${money(contractTotal)}</td>`;
+    const included=p.details.reduce((a,d)=>a+num(d.amount),0)-num(p.writeoffAmount);
+    out+=`<td rowspan="${n}" class="formula">${money(included)}</td><td rowspan="${n}">${textarea(p.budgetRemark,'p',p.id+'|budgetRemark')}</td>`;
+   }
+   out+=`<td class="action"><button class="link" data-month="${p.id}">＋新增合同明细</button>${d.id?`<button class="link" data-del="${p.id}|${d.id}">删除月份</button>`:''}</td>`;
+  }else{
+   out+=`<td colspan="6" class="muted">请在所属分类后点击「＋新增项目」</td><td colspan="5"></td><td class="action"></td>`;
+  }
+  out+='</tr>';
+ });
+ if(!rows.length)out+=`<tr><td colspan="${f.length+1}" class="empty">没有符合搜索或筛选条件的分类/项目。</td></tr>`;
+ out+='</tbody></table>';$('grid').innerHTML=out;
+ $('stats').innerHTML=`年度 <b>${year}</b> 预置费用大类 <b>2</b> 一级分类 <b>7</b> 二级分类 <b>11</b> 项目 <b>${all.length}</b> 金额单位 <b>元</b>`;
+ $('rowCount').textContent=`显示 ${rows.length} 个分类/项目行；分类结构自动预置且只读，只能在各分类后新增项目。`;
+ bindBudget(all);
+}
+function bindBudget(all){
+ document.querySelectorAll('[data-p]').forEach(el=>el.onchange=()=>{const [id,k]=el.dataset.p.split('|');const p=all.find(x=>x.id===id);if(!p)return;p[k]=el.value;if(el.type==='number')p[k]=money(el.value);markDirty();render()});
+ document.querySelectorAll('[data-d]').forEach(el=>el.onchange=()=>{const [id,k]=el.dataset.d.split('|');for(const p of all){const d=p.details.find(x=>x.id===id);if(!d)continue;d[k]=el.value;if(k==='amount')d[k]=money(el.value);if(k==='number'){const c=contracts.find(x=>x.no===el.value);if(!c){d.number='';toast('请从合同履约表中选择有效合同编号')}else d.name=c.name||''}markDirty();render();return}});
+ document.querySelectorAll('[data-add-project]').forEach(el=>el.onclick=()=>{const [expense,l1,l2]=el.dataset.addProject.split('|').map(decodeURIComponent);addProjectToCategory(expense,l1,l2)});
+ document.querySelectorAll('[data-month]').forEach(el=>el.onclick=()=>addMonth(el.dataset.month));
+ document.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>{const [pid,did]=el.dataset.del.split('|');const p=all.find(x=>x.id===pid);p.details=p.details.filter(x=>x.id!==did);markDirty();render()});
+}
+function addProjectToCategory(expense,l1,l2){
+ if(!edit)return toast('请先开启编辑权限');
+ const level2=l2||'';
+ form('在「'+(level2||l1)+'」下新增项目',[['project','项目/事项名称','text'],['group','组别','select',E.group],['owner','负责人','text'],['stock','存量/新增','select',E.stock]],v=>{
+  if(!v.project||!v.project.trim())return toast('项目/事项名称不能为空');
+  const n=makeProject(v.project.trim(),expense,l1,level2,v);
+  B[year].push(n);markDirty();render();toast('项目已添加到对应分类下')
+ });
+}
+function makeProject(name,expense,l1,l2,more={}){return Object.assign({id:uid('P'),expense,l1,l2,project:name,group:'',owner:'',stock:'',lastYearExecuted:'',projectAmount:'',approval:'',q1:'',q2:'',q3:'',q4:'',explain:'',fixed:'',fixedExplain:'',fixedExecution:'',remark:'',writeoffDate:'',writeoffAmount:'',budgetRemark:'',details:[]},more)}
+function addMonth(pid){
+ if(!edit)return toast('请先开启编辑权限');const p=(B[year]||[]).find(x=>x.id===pid);
+ if(!contracts.length)return toast('合同履约表暂无合同编号，请先新增合同');
+ form('新增预算合同明细（插入到本项目顶部）',[['month','月份','select',E.month],['number','合同编号（可搜索）','select',contracts.map(c=>c.no)],['status','支付状态','select',E.pay],['date','支付日期','date'],['amount','支付金额（元）','number']],v=>{const c=contracts.find(x=>x.no===v.number);p.details.unshift({id:uid('D'),...v,name:c?.name||''});markDirty();render();toast('合同明细已插入')});
+}
+function contract(){
+ $('title').textContent='合同履约表';$('crumb').textContent='合同履约表';$('desc').textContent='合同统一管理，不按年度拆分页签；每份合同按三个支付阶段展开，合同基础字段纵向合并。金额单位：元，保留两位小数。';$('sheetTitle').textContent='合同履约整表（全部年度）';
+ const f=[
+ ['no','合同编号'],['contractYear','合同年度'],['vendor','厂商'],['groupVendor','最新厂商名称/集团名称/简称'],['name','合同名称'],['owner','项目负责人'],['sign','签署日期'],['price','合同总价款'],
+ ['terms','合同付款约定'],['requestDept','请购部门（初期手动维护）'],['costDept','费用归口部门'],['payable','应付金额'],['accrualStatus','已计提状态'],['accrualDate','计提时间'],['accrualAmount','计提金额'],
+ ['expiry','合同到期时间'],['handler','经办人'],['signer','合同签署人'],['renew','是否自动续签'],['archive','归档状态'],['state','合同状态'],['copies','原件份数'],['exposure','是否敞口'],['exposureAmount','敞口金额'],['exposureExec','累计执行敞口金额'],['remark','备注']
+ ];
+ const tail=[['major','大类',E.major],['minor','小类',E.minor],['five','“十四五”分类',E.five],['tb1','T-B-1（1）',E.tb1],['tb2','T-B-1（2）',E.tb2],['tb3','T-B-1（3）',E.tb3]];
+ let rows=contracts.filter(c=>{const txt=JSON.stringify(c).toLowerCase();const stages=c.stages&&c.stages.length?c.stages:defaultStages(c.state);return (!query||txt.includes(query))&&stages.some(st=>passFilters({...c,...st}))});
+ if(sortState)rows.sort((a,b)=>{const z=String(a[sortState.key]||'').localeCompare(String(b[sortState.key]||''),'zh-CN',{numeric:true});return sortState.dir==='desc'?-z:z});
+ const widths=[55,115,120,155,170,100,105,115,200,130,130,110,105,110,110,110,100,100,100,100,100,80,95,105,125,150,125,125,175,155,150,145];
+ let out=`<table class="contract"><colgroup>${widths.map(w=>`<col style="width:${w}px">`).join('')}<col style="width:100px"><col style="width:100px"><col style="width:110px"><col style="width:120px"><col style="width:120px"><col style="width:120px"><col style="width:80px"></colgroup><thead><tr class="group"><th rowspan="2">序号</th>${f.map(([k,l])=>`<th class="th-cell" rowspan="2"><div class="hfilter"><span class="hname">${l}</span><button class="filter-btn ${filters[k]?'active':''}" data-open-filter="${k}">▼</button></div></th>`).join('')}<th rowspan="2" class="th-cell"><div class="hfilter"><span class="hname">支付阶段</span><button class="filter-btn ${filters.stage?'active':''}" data-open-filter="stage">▼</button></div></th><th rowspan="2" class="th-cell"><div class="hfilter"><span class="hname">阶段支付状态</span><button class="filter-btn ${filters.status?'active':''}" data-open-filter="status">▼</button></div></th><th rowspan="2" class="th-cell"><div class="hfilter"><span class="hname">支付日期</span><button class="filter-btn ${filters.date||dateRanges.date?'active':''}" data-open-filter="date">▼</button></div></th><th colspan="3" title="按本次要求暂按不含税价减进项税额理解；原型不进行自动公式校验">支付金额（元）</th><th colspan="2">采购分类</th><th rowspan="2">“十四五”分类</th><th colspan="3">非现场监管报表</th><th rowspan="2">操作</th></tr><tr class="sub"><th class="th-cell"><div class="hfilter"><span class="hname">含税金额</span><button class="filter-btn ${filters.inclusive?'active':''}" data-open-filter="inclusive">▼</button></div></th><th class="th-cell"><div class="hfilter"><span class="hname">不含税价</span><button class="filter-btn ${filters.untaxed?'active':''}" data-open-filter="untaxed">▼</button></div></th><th class="th-cell"><div class="hfilter"><span class="hname">进项税额</span><button class="filter-btn ${filters.inputTax?'active':''}" data-open-filter="inputTax">▼</button></div></th><th>大类</th><th>小类</th><th>T-B-1（1）</th><th>T-B-1（2）</th><th>T-B-1（3）</th></tr></thead><tbody>`;
+ rows.forEach((c,ri)=>{
+  const allStages=(c.stages&&c.stages.length?c.stages:defaultStages(c.state));
+  const stages=allStages.filter(st=>passFilters({...c,...st}));
+  stages.forEach((st,si)=>{
+   const rs=stages.length;
+   out+='<tr>';
+   if(si===0){
+    out+=`<td class="merge" rowspan="${rs}">${ri+1}</td>`;
+    f.forEach(([k,l,opts])=>{
+     let value=c[k]??'';
+     let content;
+     if(k==='terms')content=textarea(value,'c',c.no+'|terms');
+     else if(opts)content=sel(value,'c',c.no+'|'+k,opts);
+     else if(['price','payable','accrualAmount','exposureAmount','exposureExec'].includes(k))content=moneyInput(value,'c',c.no+'|'+k);
+     else content=inp(value,'c',c.no+'|'+k,['sign','accrualDate','expiry'].includes(k)?'date':['price','payable','accrualAmount','exposureAmount','exposureExec'].includes(k)?'number':'text');
+     out+=`<td rowspan="${rs}">${content}</td>`;
+    });
+   }
+   out+=`<td>${esc(st.stage||E.stage[si])}</td><td>${sel(st.status,'stage',c.no+'|'+si+'|status',c.state==='已结项'?['无需支付']:E.pay)}</td><td>${inp(st.date,'stage',c.no+'|'+si+'|date','date')}</td><td>${moneyInput(st.inclusive,'stage',c.no+'|'+si+'|inclusive')}</td><td>${moneyInput(st.untaxed,'stage',c.no+'|'+si+'|untaxed')}</td><td>${moneyInput(st.inputTax,'stage',c.no+'|'+si+'|inputTax')}</td>`;
+   tail.forEach(([k,l,opts])=>{if(si===0)out+=`<td rowspan="${rs}">${sel(c[k], 'c',c.no+'|'+k,opts)}</td>`});
+   if(si===0)out+=`<td rowspan="${rs}" class="action"><button class="link" data-delc="${esc(c.no)}">删除合同</button></td>`;
+   out+='</tr>';
+  });
+ });
+ if(!rows.length)out+=`<tr><td colspan="34" class="empty">暂无合同记录，点击“新增合同”录入。</td></tr>`;
+ out+='</tbody></table>';$('grid').innerHTML=out;
+ $('stats').innerHTML=`合同总数 <b>${contracts.length}</b> 支付阶段 <b>每份合同三阶段</b> 状态 <b>已支付 / 已计提 / 无需支付</b> 金额单位 <b>元</b>`;
+ $('rowCount').textContent=`显示 ${rows.length} 份合同；合同基础信息按三阶段支付明细纵向合并。采购分类及非现场监管分类枚举暂保留现有值，后续按主数据同步。`;
+ bindContract();
+}
+function defaultStages(state){return E.stage.map((stage,i)=>({stage,status:state==='已结项'?'无需支付':(i===0?'已支付':'已计提'),date:'',inclusive:'',untaxed:'',inputTax:''}))}
+function bindContract(){
+ document.querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>{const [no,k]=el.dataset.c.split('|'),c=contracts.find(x=>x.no===no);if(!c)return;c[k]=el.value;if(el.type==='number')c[k]=money(el.value);if(k==='state'&&c.state==='已结项'){c.stages=c.stages||defaultStages(c.state);c.stages.forEach(st=>st.status='无需支付')}markDirty();render()});
+ document.querySelectorAll('[data-stage]').forEach(el=>el.onchange=()=>{const [no,i,k]=el.dataset.stage.split('|'),c=contracts.find(x=>x.no===no);if(!c)return;c.stages=c.stages||defaultStages(c.state);c.stages[+i][k]=el.value;if(k==='inclusive'||k==='untaxed'||k==='inputTax')c.stages[+i][k]=money(el.value);markDirty();render()});
+ document.querySelectorAll('[data-delc]').forEach(el=>el.onclick=()=>{if(!edit)return toast('请先开启编辑权限');contracts=contracts.filter(c=>c.no!==el.dataset.delc);markDirty();render()});
+}
+function addContract(){
+ if(!edit)return toast('请先开启编辑权限');
+ form('新增合同（插入到已有数据上方）',[['no','合同编号','text'],['contractYear','合同年度','text'],['vendor','厂商','text'],['name','合同名称','text'],['requestDept','请购部门（手动维护）','text'],['costDept','费用归口部门','text'],['owner','项目负责人','text'],['sign','签署日期','date'],['price','合同总价款（元）','number'],['terms','合同付款约定（不限字数）','textarea'],['state','合同状态','select',E.state]],v=>{
+  if(!v.no)return toast('合同编号必填');if(contracts.some(c=>c.no===v.no))return toast('合同编号已存在');
+  const c={no:v.no,contractYear:v.contractYear,vendor:v.vendor,groupVendor:'',name:v.name,owner:v.owner,sign:v.sign,price:money(v.price),terms:v.terms,requestDept:v.requestDept,costDept:v.costDept,payable:'',accrualStatus:'',accrualDate:'',accrualAmount:'',expiry:'',handler:'',signer:'',renew:'',archive:'未归档',state:v.state||'未结项',copies:'',exposure:'否',exposureAmount:'',exposureExec:'',remark:'',major:'',minor:'',five:'',tb1:'',tb2:'',tb3:'',stages:defaultStages(v.state)};
+  contracts.unshift(c);markDirty();render();toast('合同已插入到已有数据上方')
+ });
+}
+function form(title,fields,fn){
+ if(!edit)return toast('请先开启编辑权限');$('mtitle').textContent=title;saveFn=fn;
+ $('mbody').innerHTML=fields.map(([k,l,t,o])=>`<div class="field"><label>${l}</label>${t==='select'?`<select name="${k}"><option value=""></option>${o.map(v=>`<option>${esc(v)}</option>`).join('')}</select>`:t==='textarea'?`<textarea name="${k}" rows="3"></textarea>`:`<input name="${k}" type="${t||'text'}" ${t==='number'?'step="0.01"':''}>`}</div>`).join('');
+ $('modal').style.display='flex';
+}
+function render(){
+ refreshCommon();mode==='budget'?budget():contract();
+}
+function setEditLock(){if(edit&&editExpiresAt&&Date.now()>editExpiresAt){edit=false;editExpiresAt=0;render();toast('编辑权限已到期，已自动切换为只读')}}
+$('toggleEdit').onclick=()=>{
+ if(edit){edit=false;editExpiresAt=0;render();toast('已关闭编辑权限');return}
+ $('mtitle').textContent='开启编辑权限';$('mbody').innerHTML=`<div class="field" style="grid-column:1/-1"><label>编辑密码</label><input name="password" type="password" placeholder="请输入密码"></div><div class="field"><label>密码有效期</label><select name="duration"><option value="900000">15分钟</option><option value="3600000" selected>1小时</option><option value="14400000">4小时</option><option value="28800000">8小时</option><option value="86400000">24小时</option></select></div><div style="grid-column:1/-1;color:#7b8798;font-size:11px">原型演示密码：123456。正式系统应由服务端校验密码、角色及有效期。</div>`;
+ saveFn=v=>{if(v.password!=='123456')return toast('密码错误');edit=true;editExpiresAt=Date.now()+Number(v.duration||3600000);render();toast('编辑权限已开启，已设置有效期')};$('modal').style.display='flex';
+};
+$('save').onclick=()=>{const v={};$('mbody').querySelectorAll('[name]').forEach(el=>v[el.name]=el.value);if(saveFn)saveFn(v);$('modal').style.display='none'};
+$('x').onclick=$('cancel').onclick=()=>$('modal').style.display='none';
+$('navB').onclick=e=>{e.preventDefault();mode='budget';filters={};dateRanges={};query='';$('search').value='';render()};
+$('navC').onclick=e=>{e.preventDefault();mode='contract';filters={};dateRanges={};query='';$('search').value='';render()};
+$('saveData').onclick=saveAll;
+$('addYear').onclick=()=>{if(!edit)return toast('请先开启编辑权限');const y=Math.max(...years)+1;years.push(y);B[y]=[];year=y;markDirty();render()};
+$('search').oninput=e=>{query=e.target.value.toLowerCase();render()};
+$('clear').onclick=()=>{$('search').value='';query='';filters={};dateRanges={};render()};
+$('grid').addEventListener('click',e=>{const b=e.target.closest('[data-open-filter]');if(b){e.stopPropagation();showFilterMenu(b.dataset.openFilter,b)}});
+$('grid').addEventListener('change',e=>{if(e.target.matches('[data-filter]')){filters[e.target.dataset.filter]=e.target.value;render()}});
+$('export').onclick=()=>toast('原型版暂不生成真实 Excel；正式系统支持按年度导出整表');
+$('share').onclick=e=>{e.preventDefault();toast('外部填报链接功能列入后续后端开发')};
+$('ai').onclick=e=>{e.preventDefault();toast('AI 问数规划中')};
+$('grid').addEventListener('paste',e=>{
+ const startCell=e.target.closest('[data-p],[data-d],[data-c],[data-stage]');
+ if(!startCell||!edit)return;
+ const clip=(e.clipboardData||window.clipboardData).getData('text');
+ if(!clip.includes('\t')&&!clip.includes('\n'))return;
+ e.preventDefault();
+ const matrix=clip.replace(/\r/g,'').split('\n').filter((r,i,a)=>r!==''||i<a.length-1).map(r=>r.split('\t'));
+ const cells=[...$('grid').querySelectorAll('[data-p],[data-d],[data-c],[data-stage]')].filter(x=>!x.disabled);
+ const startIndex=cells.indexOf(startCell);if(startIndex<0)return;
+ let offset=0;
+ for(const row of matrix){for(const value of row){
+  const el=cells[startIndex+offset];if(!el)break;
+  const raw=el.dataset.p||el.dataset.d||el.dataset.c||el.dataset.stage;
+  const type=el.dataset.p?'p':el.dataset.d?'d':el.dataset.c?'c':'stage';
+  const bits=raw.split('|');
+  if(type==='p'){const obj=B[year].find(x=>x.id===bits[0]);if(obj)obj[bits[1]]=value}
+  else if(type==='d'){for(const p of B[year]){const d=p.details.find(x=>x.id===bits[0]);if(d){d[bits[1]]=value;break}}}
+  else if(type==='c'){const c=contracts.find(x=>x.no===bits[0]);if(c)c[bits[1]]=value}
+  else {const c=contracts.find(x=>x.no===bits[0]);if(c){c.stages=c.stages||defaultStages(c.state);c.stages[+bits[1]][bits[2]]=value}}
+  offset++;
+ }}
+ markDirty();render();toast('已粘贴剪贴板数据，请检查粘贴范围')
+});
+let years=[2025,2026,2027];
+let B={
+2025:[],2026:[
+{ id:'P01',expense:'费用性支出',l1:'1-运维费',l2:'1.1-信息系统运维',project:'信息系统日常运维服务',group:'应用运维组',owner:'张三',stock:'存量',lastYearExecuted:'180000.00',projectAmount:'350000.00',approval:'350000.00',q1:'80000',q2:'80000',q3:'80000',q4:'80000',explain:'年度系统运维服务费用测算',fixed:'',fixedExplain:'',fixedExecution:'',remark:'',writeoffDate:'2026-02-10',writeoffAmount:'5000',budgetRemark:'按合同支付进度跟踪',details:[{id:'D01',month:'1月',number:'HT-2026-001',name:'运维服务合同',status:'已支付',date:'2026-01-20',amount:'250000'},{id:'D02',month:'1月',number:'HT-2026-002',name:'安全运维服务合同',status:'已计提',date:'',amount:'180000'}]},
+{ id:'P02',expense:'费用性支出',l1:'2-通讯费',l2:'2.1-专线',project:'办公网络专线租赁',group:'保障组',owner:'李四',stock:'存量',lastYearExecuted:'90000',projectAmount:'180000',approval:'180000',q1:'42000',q2:'42000',q3:'42000',q4:'42000',explain:'',fixed:'',fixedExplain:'',fixedExecution:'',remark:'',writeoffDate:'',writeoffAmount:'',budgetRemark:'',details:[{id:'D03',month:'1月',number:'HT-2026-010',name:'办公网络专线租赁合同',status:'已支付',date:'2026-01-15',amount:'140000'}]}
+],2027:[]};
+let contracts=[
+{no:'HT-2026-001',contractYear:'2026',vendor:'北京某信息技术有限公司',groupVendor:'某某科技集团/某某科技',name:'运维服务合同',owner:'张三',sign:'2026-01-10',price:'250000.00',terms:'分三个阶段支付；第一阶段验收后支付。',requestDept:'信息技术部',costDept:'应用运维组',payable:'250000',accrualStatus:'已计提',accrualDate:'2026-01-31',accrualAmount:'250000',expiry:'2026-12-31',handler:'张三',signer:'李经理',renew:'否',archive:'未归档',state:'未结项',copies:'2',exposure:'否',exposureAmount:'',exposureExec:'',remark:'',major:'技术服务',minor:'运维服务',five:'基础设施与运维管理',tb1:'系统运营投入',tb2:'运行维护类咨询规划类',tb3:'信息安全费用',stages:[{stage:'第一阶段',status:'已支付',date:'2026-01-20',inclusive:'100000',untaxed:'94339.62',inputTax:'5660.38'},{stage:'第二阶段',status:'已支付',date:'2026-06-20',inclusive:'75000',untaxed:'70754.72',inputTax:'4245.28'},{stage:'第三阶段',status:'已支付',date:'2026-12-20',inclusive:'75000',untaxed:'70754.72',inputTax:'4245.28'}]},
+{no:'HT-2026-002',contractYear:'2026',vendor:'上海某安全科技有限公司',groupVendor:'某某安全集团',name:'安全运维服务合同',owner:'张三',sign:'2026-01-18',price:'180000',terms:'按合同约定阶段验收后支付。',requestDept:'信息技术部',costDept:'信息安全组',payable:'180000',accrualStatus:'已计提',accrualDate:'2026-02-01',accrualAmount:'180000',expiry:'2026-11-30',handler:'王五',signer:'李经理',renew:'否',archive:'未归档',state:'已结项',copies:'1',exposure:'是',exposureAmount:'10000',exposureExec:'9000',remark:'示例：已结项无需支付',major:'技术服务',minor:'安全服务',five:'信息安全',tb1:'系统运营投入',tb2:'安全服务类',tb3:'信息安全费用',stages:[]}
+];
+loadSavedData();updateSaveUI();render();setInterval(setEditLock,1000);
+</script></body></html>

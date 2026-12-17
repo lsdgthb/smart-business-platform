@@ -1,0 +1,55 @@
+:root {
+  --platform-blue: #2864dc;
+  --platform-ink: #202b3c;
+  --platform-muted: #58677d;
+  --platform-line: #dce3ec;
+  --platform-table-line: #8b95a1;
+  --platform-bg: #f4f6f9;
+  font: 13px "Microsoft YaHei", "Source Sans 3", Arial, sans-serif;
+  color: var(--platform-ink);
+  background: var(--platform-bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select, textarea { font: inherit; }
+:focus-visible { outline: 2px solid var(--platform-blue); outline-offset: 2px; }
+table { border-collapse: collapse; }
+table th, table td { border: 1px solid var(--platform-table-line); }
+
+.platform-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 31px;
+  padding: 5px 10px;
+  border: 1px solid #d5deea;
+  border-radius: 6px;
+  background: #fff;
+  color: #344054;
+  font-size: 12px;
+  cursor: pointer;
+}
+.platform-button.primary { background: var(--platform-blue); border-color: var(--platform-blue); color: #fff; }
+.platform-button:disabled { opacity: .6; cursor: not-allowed; }
+.sheet-page { display: grid; gap: 10px; min-width: 0; padding: 17px 19px; }
+.sheet-page p { margin-block: 0; }
+.sheet-message { color: var(--platform-muted); font-size: 12px; }
+.sheet-message.is-warning { color: #755009; }
+.sheet-message.is-error { color: #a42a23; }
+.sheet-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--platform-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--platform-muted);
+  font-size: 12px;
+}
+.sheet-stats > div { display: flex; align-items: baseline; gap: 6px; }
+.sheet-stats dd { margin: 0; color: #25344a; font-weight: 700; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 850px) { .sheet-page { padding: 12px 8px; } }

@@ -1,0 +1,42 @@
+#!/usr/bin/env sh
+set -eu
+
+BASE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+PROPERTIES_FILE="$BASE_DIR/.mvn/wrapper/maven-wrapper.properties"
+
+if [ ! -f "$PROPERTIES_FILE" ]; then
+  printf '%s\n' "Maven Wrapper properties are missing: $PROPERTIES_FILE" >&2
+  exit 1
+fi
+
+DISTRIBUTION_URL=$(grep '^distributionUrl=' "$PROPERTIES_FILE" | cut -d '=' -f 2-)
+if [ -z "$DISTRIBUTION_URL" ]; then
+  printf '%s\n' 'distributionUrl is missing from Maven Wrapper properties.' >&2
+  exit 1
+fi
+
+ARCHIVE_NAME=${DISTRIBUTION_URL##*/}
+MAVEN_HOME_NAME=${ARCHIVE_NAME%-bin.zip}
+DIST_DIR="$BASE_DIR/.mvn/wrapper/dists/$MAVEN_HOME_NAME"
+MVN="$DIST_DIR/bin/mvn"
+
+if [ ! -x "$MVN" ]; then
+  mkdir -p "$BASE_DIR/.mvn/wrapper/dists"
+  ARCHIVE_PATH="$BASE_DIR/.mvn/wrapper/dists/$ARCHIVE_NAME"
+
+  if [ ! -f "$ARCHIVE_PATH" ]; then
+    if command -v curl >/dev/null 2>&1; then
+      curl --fail --location --retry 3 --output "$ARCHIVE_PATH" "$DISTRIBUTION_URL"
+    elif command -v wget >/dev/null 2>&1; then
+      wget --output-document="$ARCHIVE_PATH" "$DISTRIBUTION_URL"
+    else
+      printf '%s\n' 'Maven Wrapper requires curl or wget to download Maven.' >&2
+      exit 1
+    fi
+  fi
+
+  unzip -q "$ARCHIVE_PATH" -d "$BASE_DIR/.mvn/wrapper/dists"
+  chmod +x "$MVN"
+fi
+
+exec "$MVN" "$@"

@@ -1,0 +1,37 @@
+# IDE and operating-system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Build output and dependency caches
+node_modules/
+backend/target/
+backend/.mvn/wrapper/dists/
+frontend/node_modules/
+frontend/dist/
+# OpenAPI client output is deliberately versioned for contract-drift detection; do not ignore frontend/src/api/generated/.
+
+# Test and coverage output
+coverage/
+frontend/coverage/
+frontend/openapi-ts-error-*.log
+playwright-report/
+test-results/
+output/
+frontend/output/
+.playwright-cli/
+
+# Local assistant/editor workspaces
+.claude/
+
+# SDD workspace artifacts
+.superpowers/

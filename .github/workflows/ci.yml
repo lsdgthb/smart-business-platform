@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-verify:
+    name: Java / JUnit / Testcontainers / Flyway empty schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compile, test containers, and migrate an empty database
+        run: ./backend/mvnw verify
+
+  frontend-verify:
+    name: Frontend lint, typecheck, Vitest, and OpenAPI drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: corepack enable
+      - name: Install locked frontend dependencies
+        run: corepack pnpm --dir frontend install --frozen-lockfile
+      - run: corepack pnpm --dir frontend run lint
+      - run: corepack pnpm --dir frontend run typecheck
+      - run: corepack pnpm --dir frontend run test
+      - name: Detect generated OpenAPI drift
+        run: corepack pnpm --dir frontend run check-api-drift
+
+  compose-playwright:
+    name: Compose Playwright acceptance
+    needs: [backend-verify, frontend-verify]
+    runs-on: ubuntu-latest
+    environment: e2e
+    env:
+      SPRING_PROFILES_ACTIVE: e2e
+      E2E_LEADER_USERNAME: ${{ secrets.E2E_LEADER_USERNAME }}
+      E2E_LEADER_PASSWORD: ${{ secrets.E2E_LEADER_PASSWORD }}
+      E2E_BUDGET_USERNAME: ${{ secrets.E2E_BUDGET_USERNAME }}
+      E2E_BUDGET_PASSWORD: ${{ secrets.E2E_BUDGET_PASSWORD }}
+      E2E_CONTRACT_USERNAME: ${{ secrets.E2E_CONTRACT_USERNAME }}
+      E2E_CONTRACT_PASSWORD: ${{ secrets.E2E_CONTRACT_PASSWORD }}
+      E2E_CONCURRENCY_USERNAME: ${{ secrets.E2E_CONCURRENCY_USERNAME }}
+      E2E_CONCURRENCY_PASSWORD: ${{ secrets.E2E_CONCURRENCY_PASSWORD }}
+      E2E_RESTRICTED_USERNAME: ${{ secrets.E2E_RESTRICTED_USERNAME }}
+      E2E_RESTRICTED_PASSWORD: ${{ secrets.E2E_RESTRICTED_PASSWORD }}
+      E2E_MCP_TOKEN: ${{ secrets.E2E_MCP_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Reject missing CI E2E fixture inputs before building containers
+        run: node frontend/tests/e2e/preflight.mjs
+      - name: Run isolated Compose stack and Playwright profile
+        run: docker compose -f compose.e2e.yaml --profile e2e up --build --abort-on-container-exit --exit-code-from e2e
+      - name: Collect Compose diagnostics
+        if: failure()
+        run: docker compose -f compose.e2e.yaml --profile e2e logs --no-color
+      - name: Remove isolated E2E services and volumes
+        if: always()
+        run: docker compose -f compose.e2e.yaml --profile e2e down --volumes --remove-orphans
+
+  security-and-sbom:
+    name: Dependency, license, secret, image, and SBOM gates
+    needs: [backend-verify, frontend-verify]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: corepack enable
+      - name: Install locked frontend dependencies
+        run: corepack pnpm --dir frontend install --frozen-lockfile
+      - name: Block known dependency vulnerabilities
+        run: ./backend/mvnw org.owasp:dependency-check-maven:12.1.0:check -DfailBuildOnCVSS=7
+      - name: Block unapproved frontend licenses
+        run: >
+          corepack pnpm --dir frontend dlx license-checker-rseidelsohn@4.4.2
+          --production --onlyAllow 'MIT;BSD-2-Clause;BSD-3-Clause;Apache-2.0;ISC;0BSD;CC-BY-4.0'
+      - name: Block committed secrets
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 detect --source /repo --no-git --redact --exit-code 1
+      - name: Build deployment images before image scanning
+        run: docker compose build
+      - name: Block high and critical filesystem issues
+        run: docker run --rm -v "$PWD:/repo" aquasec/trivy:0.59.1 fs --exit-code 1 --severity HIGH,CRITICAL --scanners vuln,secret,misconfig /repo
+      - name: Block high and critical backend runtime image issues
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.59.1 image --exit-code 1 --severity HIGH,CRITICAL smart-business-platform-backend
+      - name: Block high and critical frontend Nginx runtime image issues
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.59.1 image --exit-code 1 --severity HIGH,CRITICAL smart-business-platform-frontend
+      - name: Produce SPDX SBOM
+        run: docker run --rm -v "$PWD:/repo" anchore/syft:1.29.0 dir:/repo -o spdx-json=/repo/sbom.spdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-spdx
+          path: sbom.spdx.json
+          if-no-files-found: error

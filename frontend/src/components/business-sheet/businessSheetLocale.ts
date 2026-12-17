@@ -1,0 +1,17 @@
+export const businessSheetLocaleText = {
+  filterOoo: '输入筛选条件',
+  contains: '包含',
+  notContains: '不包含',
+  equals: '等于',
+  notEqual: '不等于',
+  startsWith: '开头为',
+  endsWith: '结尾为',
+  before: '早于',
+  after: '晚于',
+  inRange: '介于',
+  blank: '为空',
+  notBlank: '非空',
+  andCondition: '且',
+  orCondition: '或',
+  noRowsToShow: '没有符合条件的数据。',
+} as const

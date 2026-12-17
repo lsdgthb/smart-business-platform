@@ -1,0 +1,97 @@
+name: smart-business-platform-e2e
+
+services:
+  mysql-e2e:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: smart_business_platform_e2e
+      MYSQL_USER: platform
+      MYSQL_PASSWORD: ${E2E_MYSQL_PASSWORD:-<set-an-e2e-database-password>}
+      MYSQL_ROOT_PASSWORD: ${E2E_MYSQL_ROOT_PASSWORD:-<set-an-e2e-root-password>}
+    volumes:
+      - mysql-e2e-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: e2e
+      IAM_SESSION_DEVELOPMENTALLOWINSECURECOOKIE: "true"
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-e2e:3306/smart_business_platform_e2e
+      MYSQL_USER: platform
+      MYSQL_PASSWORD: ${E2E_MYSQL_PASSWORD:-<set-an-e2e-database-password>}
+      E2E_LEADERUSERNAME: ${E2E_LEADER_USERNAME:-}
+      E2E_LEADERPASSWORD: ${E2E_LEADER_PASSWORD:-}
+      E2E_BUDGETUSERNAME: ${E2E_BUDGET_USERNAME:-}
+      E2E_BUDGETPASSWORD: ${E2E_BUDGET_PASSWORD:-}
+      E2E_CONTRACTUSERNAME: ${E2E_CONTRACT_USERNAME:-}
+      E2E_CONTRACTPASSWORD: ${E2E_CONTRACT_PASSWORD:-}
+      E2E_CONCURRENCYUSERNAME: ${E2E_CONCURRENCY_USERNAME:-}
+      E2E_CONCURRENCYPASSWORD: ${E2E_CONCURRENCY_PASSWORD:-}
+      E2E_RESTRICTEDUSERNAME: ${E2E_RESTRICTED_USERNAME:-}
+      E2E_RESTRICTEDPASSWORD: ${E2E_RESTRICTED_PASSWORD:-}
+      E2E_MCPTOKEN: ${E2E_MCP_TOKEN:-}
+    depends_on:
+      mysql-e2e:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:8080/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.55.0-noble
+    profiles: ["e2e"]
+    working_dir: /work/frontend
+    depends_on:
+      frontend:
+        condition: service_healthy
+    environment:
+      CI: "true"
+      COREPACK_HOME: /tmp/corepack
+      E2E_BASE_URL: http://frontend
+      SPRING_PROFILES_ACTIVE: e2e
+      E2E_LEADER_USERNAME: ${E2E_LEADER_USERNAME:-}
+      E2E_LEADER_PASSWORD: ${E2E_LEADER_PASSWORD:-}
+      E2E_BUDGET_USERNAME: ${E2E_BUDGET_USERNAME:-}
+      E2E_BUDGET_PASSWORD: ${E2E_BUDGET_PASSWORD:-}
+      E2E_CONTRACT_USERNAME: ${E2E_CONTRACT_USERNAME:-}
+      E2E_CONTRACT_PASSWORD: ${E2E_CONTRACT_PASSWORD:-}
+      E2E_CONCURRENCY_USERNAME: ${E2E_CONCURRENCY_USERNAME:-}
+      E2E_CONCURRENCY_PASSWORD: ${E2E_CONCURRENCY_PASSWORD:-}
+      E2E_RESTRICTED_USERNAME: ${E2E_RESTRICTED_USERNAME:-}
+      E2E_RESTRICTED_PASSWORD: ${E2E_RESTRICTED_PASSWORD:-}
+      E2E_MCP_TOKEN: ${E2E_MCP_TOKEN:-}
+    volumes:
+      - ./:/source:ro
+      - frontend-e2e-workspace:/work/frontend
+      - frontend-e2e-node-modules:/work/frontend/node_modules
+    command: >
+      sh -ec "tar -C /source/frontend --exclude=node_modules --exclude=dist -cf - . | tar -C /work/frontend -xf - && node tests/e2e/preflight.mjs && corepack pnpm@10.17.0 install --frozen-lockfile && corepack pnpm@10.17.0 lint && corepack pnpm@10.17.0 test && corepack pnpm@10.17.0 test:e2e"
+
+volumes:
+  mysql-e2e-data:
+  frontend-e2e-workspace:
+  frontend-e2e-node-modules:

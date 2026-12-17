@@ -1,0 +1,2902 @@
+openapi: 3.1.1
+info:
+  title: 数智经营数据平台 API
+  version: 1.0.0-draft
+  description: |
+    数智经营数据平台的版本化 REST 契约。此文件是 API 的唯一事实来源；前端客户端必须由此生成。
+    所有金额均为十进制整数字符串，单位由各字段说明明确，绝不使用 JSON number。
+servers:
+  - url: /
+    description: 同源部署入口
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      summary: 使用本地账号建立服务端会话
+      description: 必须先调用 GET /api/v1/auth/csrf，并同时提交 XSRF-TOKEN cookie 与 X-XSRF-TOKEN header。
+      security:
+        - csrfCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 登录成功。会话 Cookie 由响应头设置，响应体不含凭据。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+        '400':
+          $ref: '#/components/responses/MalformedRequest'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/csrf:
+    get:
+      tags: [Authentication]
+      operationId: getCsrfToken
+      summary: 获取一次性同源写请求所需的 CSRF 请求头值
+      responses:
+        '200':
+          description: CSRF token 与请求头名称。前端只能短暂用于当前请求，不能持久化。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfToken'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logout
+      summary: 终止当前服务端会话
+      description: 必须同时提交 SESSION 与 XSRF-TOKEN cookie，以及 X-XSRF-TOKEN header。
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+          csrfHeader: []
+      responses:
+        '204':
+          description: 会话已终止。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/me:
+    get:
+      tags: [Authentication]
+      operationId: getCurrentSession
+      summary: 获取当前会话中的非敏感身份信息
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: 当前会话与授权范围摘要。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/edit-grant:
+    post:
+      tags: [Authentication]
+      operationId: grantEditAuthorization
+      summary: 用当前用户密码重新认证并创建短时编辑授权
+      description: 必须同时提交 SESSION 与 XSRF-TOKEN cookie，以及 X-XSRF-TOKEN header。
+      security:
+        - sessionCookie: []
+          csrfCookie: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditGrantRequest'
+      responses:
+        '200':
+          description: 已创建短时服务端编辑授权；响应不含密码、会话或 CSRF 值。
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditGrantInfo'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/AccessDenied'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/fiscal-years:
+    get:
+      tags: [FiscalYears]
+      operationId: listFiscalYears
+      summary: 列出可读的年度生命周期状态。
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: 年度列表。
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/FiscalYear'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+  /api/v1/admin/fiscal-years:
+    post:
+      tags: [FiscalYears]
+      operationId: createFiscalYear
+      summary: 创建 OPEN 年度。
+      description: 仅 YEAR_MANAGE、ALL 数据范围且持有有效编辑授权的会话可调用；必须附带 CSRF cookie/header。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateFiscalYearRequest'}
+      responses:
+        '201':
+          description: 创建的 OPEN 年度。
+          content: {application/json: {schema: {$ref: '#/components/schemas/FiscalYear'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/admin/fiscal-years/{year}/close:
+    post:
+      tags: [FiscalYears]
+      operationId: closeFiscalYear
+      summary: 执行全部关闭检查后关闭年度。
+      description: 409 FISCAL_YEAR_CLOSE_BLOCKED 的 closingIssues 为安全、可展示的阻断问题列表。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/FiscalYear'
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VersionRequest'}
+      responses:
+        '200':
+          description: 已关闭年度。
+          content: {application/json: {schema: {$ref: '#/components/schemas/FiscalYear'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/admin/fiscal-years/{year}/reopen:
+    post:
+      tags: [FiscalYears]
+      operationId: reopenFiscalYear
+      summary: 在审计下重新打开已关闭年度。
+      description: 仅 YEAR_MANAGE、ALL 数据范围且持有有效编辑授权的会话可调用。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/FiscalYear'
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VersionRequest'}
+      responses:
+        '200':
+          description: 已重新打开年度。
+          content: {application/json: {schema: {$ref: '#/components/schemas/FiscalYear'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/dictionaries/{type}/candidates:
+    get:
+      tags: [Dictionaries]
+      operationId: listDictionaryCandidates
+      summary: 仅列出新建记录可选择的 active/effective 字典项。
+      security: [{sessionCookie: []}]
+      parameters:
+        - $ref: '#/components/parameters/DictionaryType'
+        - name: year
+          in: query
+          required: true
+          schema: {$ref: '#/components/schemas/FiscalYearNumber'}
+        - name: parentCode
+          in: query
+          required: false
+          schema: {$ref: '#/components/schemas/DictionaryCode'}
+      responses:
+        '200':
+          description: 可选项。
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/DictionaryItem'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/dictionaries/{type}/items/{code}/history:
+    get:
+      tags: [Dictionaries]
+      operationId: resolveHistoricalDictionaryItem
+      summary: 解析业务记录已引用的字典项，允许返回 inactive 标签。
+      security: [{sessionCookie: []}]
+      parameters:
+        - $ref: '#/components/parameters/DictionaryType'
+        - $ref: '#/components/parameters/DictionaryCode'
+      responses:
+        '200':
+          description: 历史显示项。
+          content: {application/json: {schema: {$ref: '#/components/schemas/DictionaryItem'}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/admin/dictionaries/{type}/items:
+    get:
+      tags: [Dictionaries]
+      operationId: listManagedDictionaryItems
+      summary: 查看某受控字典类型的全部生命周期项。
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/DictionaryType'}]
+      responses:
+        '200':
+          description: 管理项列表。
+          content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/DictionaryItem'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+    post:
+      tags: [Dictionaries]
+      operationId: createDictionaryItem
+      summary: 新增字典项。
+      description: 仅 DICTIONARY_MANAGE、ALL 数据范围且持有有效编辑授权的会话可调用。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/DictionaryType'
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateDictionaryItemRequest'}
+      responses:
+        '201':
+          description: 已创建字典项。
+          content: {application/json: {schema: {$ref: '#/components/schemas/DictionaryItem'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/admin/dictionaries/{type}/items/{code}/label:
+    put:
+      tags: [Dictionaries]
+      operationId: updateDictionaryItemLabel
+      summary: 使用乐观锁更新原始显示标签。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/DictionaryType'
+        - $ref: '#/components/parameters/DictionaryCode'
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateDictionaryLabelRequest'}
+      responses:
+        '200':
+          description: 已更新项。
+          content: {application/json: {schema: {$ref: '#/components/schemas/DictionaryItem'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/admin/dictionaries/{type}/items/{code}/deactivate:
+    post:
+      tags: [Dictionaries]
+      operationId: deactivateDictionaryItem
+      summary: 停用字典项；已有历史引用仍应使用 history API 显示标签。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/DictionaryType'
+        - $ref: '#/components/parameters/DictionaryCode'
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VersionRequest'}
+      responses:
+        '200':
+          description: 已停用项。
+          content: {application/json: {schema: {$ref: '#/components/schemas/DictionaryItem'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/contracts/sheet/query:
+    post:
+      tags: [Contracts]
+      operationId: queryContractLibrary
+      summary: 分页查询所有年度的授权合同及支付条款。
+      description: 需要 CONTRACT_VIEW 并执行 DataScope。可按年度列单选或多选筛选，合同编号与名称的搜索和包含筛选均按字面子串匹配。默认按持久合同组序号倒序，合同标识作为稳定排序末键。每页包含完整合同组。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractLibraryQueryRequest'}
+      responses:
+        '200':
+          description: 授权合同聚合页。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ContractSheetResponse'}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contracts/options:
+    get:
+      tags: [Budgets]
+      operationId: listBudgetContractLibraryOptions
+      summary: 按合同编号或名称检索授权预算候选。
+      description: 需要 BUDGET_VIEW。仅返回 DataScope 内启用且不处于待完善状态的合同识别信息，支持年度筛选和游标分页。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: year, in: query, schema: {$ref: '#/components/schemas/FiscalYearNumber'}}
+        - {name: search, in: query, schema: {type: string, maxLength: 255}}
+        - {name: cursor, in: query, schema: {$ref: '#/components/schemas/Cursor'}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: 授权候选合同页。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ContractOptionPage'}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contract-years/{year}/sheet/clause-batch-save:
+    post:
+      tags: [Contracts]
+      operationId: batchSaveContractClauseLedger
+      summary: 在合同归属年度原子创建或更新合同及指定的支付条款。
+      description: 需要 CONTRACT_EDIT、有效编辑授权和 DataScope，已关闭年度拒写。更新时提交主记录的完整可编辑字段和当前版本，省略的可空主字段按空值处理，扩展字段 details 按字段说明处理。已提交条款需提供当前版本和完整可编辑字段，省略的条款原样保留。旧主记录应付、计提等历史值由服务端保留。含税及不含税金额齐备时精确计算进项税额。税基缺失且保持原值时保留旧进项税，修改税基后如缺少计算依据则清空进项税。更正支付日期且未修改含税金额时保留已有实付金额。有生效分摊的付款须保持已支付且实付至少等于分摊合计。每次最多 100 个合同和 5000 个实际提交的可编辑字段。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/FiscalYear'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractClauseLedgerBatchSaveRequest'}
+      responses:
+        '200':
+          description: 提交后的合同和完整条款，或相同请求的幂等结果。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ContractSheetBatchSaveResponse'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contract-years/{year}/sheet/query:
+    post:
+      tags: [Contracts]
+      operationId: queryContractSheet
+      summary: 按合同聚合边界查询指定年度的合同及可变履约行。
+      description: 仅 CONTRACT_VIEW 且数据范围允许的会话可调用。筛选和排序只能使用 ContractSheetQueryRequest 定义的白名单字段与操作符；cursor 是不透明游标，分页不会截断一个合同的履约行。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/FiscalYear'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractSheetQueryRequest'}
+      responses:
+        '200':
+          description: 合同聚合页。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ContractSheetResponse'}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contract-years/{year}/sheet/batch-save:
+    post:
+      tags: [Contracts]
+      operationId: batchSaveContractSheet
+      summary: 原子创建或更新指定年度的合同聚合及履约行。
+      description: 仅 CONTRACT_EDIT、数据范围允许且具有效编辑授权的会话可调用。所有项目在一个事务中按稳定 ID/合同编号顺序锁定；合同编号创建后不可通过普通更新修改；不得物理删除合同。服务端拒绝超过 100 个聚合根或 5,000 个实际出现的可编辑 JSON property 单元格的请求（BATCH_MUTATION_LIMIT_EXCEEDED），不会拆批；显式 null 和值为 0 的 property 均计数，只有 id、clientId、version 等服务端标识元数据不计数。若同一版本已被其他请求提交，409 OPTIMISTIC_LOCK_CONFLICT 的 currentSnapshot 为当前真实 ContractSheetItem；停用仍被预算明细或支付分摊引用的合同返回 409 CONTRACT_REFERENCED 和 impactSummary，不提供自动确认绕过。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/FiscalYear'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+          description: 当前认证主体和该 route 内唯一的重试键。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractSheetBatchSaveRequest'}
+      responses:
+        '200':
+          description: 整批已提交，或相同幂等键/请求哈希的已提交结果回放。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ContractSheetBatchSaveResponse'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contract-years/{year}/sheet/filter-values:
+    post:
+      tags: [Contracts]
+      operationId: listContractSheetFilterValues
+      summary: 返回当前用户可见合同的单个白名单筛选字段候选值。
+      description: 仅 CONTRACT_VIEW 且数据范围允许的会话可调用。服务端只接受 ContractFilterValuesRequest 的 field；不会接受 SQL、任意字段名或无限制候选查询。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/FiscalYear'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractFilterValuesRequest'}
+      responses:
+        '200':
+          description: 某个允许筛选字段的安全候选值。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ContractFilterValuesResponse'}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contract-years/{year}/options:
+    get:
+      tags: [Budgets]
+      operationId: listBudgetContractOptions
+      summary: 返回当前年度、active、非 PENDING 且处于当前数据范围内的预算合同候选。
+      description: 仅 BUDGET_VIEW 会话可调用；不返回支付事实，跨年度、停用、PENDING 或越权合同不会出现。
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/FiscalYear'}]
+      responses:
+        '200':
+          description: 可选择合同。
+          content: {application/json: {schema: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/ContractOption'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+  /api/v1/budget-years/{year}/projects/query:
+    post:
+      tags: [Budgets]
+      operationId: queryBudgetProjects
+      summary: 按预算项目聚合边界查询授权范围内的预算及只读分摊支付汇总。
+      description: 仅 BUDGET_VIEW 会话可调用。请求没有任意字段或 SQL 排序入口，项目子明细不被单独分页。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters: [{$ref: '#/components/parameters/FiscalYear'}]
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/BudgetProjectQueryRequest'}}}
+      responses:
+        '200': {description: 预算项目页。, content: {application/json: {schema: {$ref: '#/components/schemas/BudgetProjectPage'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/budget-years/{year}/projects/batch-save:
+    post:
+      tags: [Budgets]
+      operationId: batchSaveBudgetProjects
+      summary: 原子创建或更新预算项目及其月度安排。
+      deprecated: true
+      description: 仅 BUDGET_EDIT、数据范围允许且具有效编辑授权的会话可调用。年度必须 OPEN；正常页面只允许同年度 active、非 PENDING 合同，写入不会复制实际支付事实。服务端拒绝超过 100 个聚合根或 5,000 个实际出现的可编辑 JSON property 单元格的请求（BATCH_MUTATION_LIMIT_EXCEEDED），不会拆批；显式 null 和值为 0 的 property 均计数，只有 id、clientId、version 等服务端标识元数据不计数。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/FiscalYear'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BudgetProjectBatchSaveRequest'}}}
+      responses:
+        '200': {description: 已保存或同幂等请求的回放结果。, content: {application/json: {schema: {$ref: '#/components/schemas/BudgetProjectBatchSaveResponse'}}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/budget-years/{year}/projects/detail-batch-save:
+    post:
+      tags: [Budgets]
+      operationId: batchSaveBudgetDetailProjects
+      summary: 原子创建、更新或显式转换无月份的年度预算项目及合同明细。
+      description: |
+        仅 BUDGET_EDIT、项目数据范围允许且具有效编辑授权的会话可调用，预算年度必须 OPEN。
+        新增、改绑或重新启用合同引用时，服务端会锁定并重新校验合同处于当前用户 DataScope、active 且非 PENDING；
+        未改绑的历史不可见关联允许差量保存非关联字段，查询时合同编号和名称以 LINKED_BUT_UNAVAILABLE 遮蔽。
+        contractFiscalYear 与预算 year 独立，因此可授权引用跨年度合同。LEGACY 项目只有显式提交 modelVersion=DETAIL
+        才会单向转换，转换前人工年度预计和项目级核销写入只读历史快照，DETAIL 永久不能降回 LEGACY。
+        annualExpectedExpenditureCents 与 includedInAnnualBudgetCents 均由服务端计算，客户端提交会以 MALFORMED_REQUEST 拒绝。
+        核销超过本行支付的财务规则尚未裁定，当前返回 422 BUDGET_WRITE_OFF_RULE_PENDING 且整批零写入。
+        年度关闭仍比较四季合计与根记录上的有效年度预计；该端点不绕过关闭保护、幂等、乐观锁或审计。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/FiscalYear'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BudgetDetailProjectBatchSaveRequest'}}}
+      responses:
+        '200': {description: 已保存、已显式转换或同幂等请求的回放结果。, content: {application/json: {schema: {$ref: '#/components/schemas/BudgetProjectBatchSaveResponse'}}}}
+        '400': {$ref: '#/components/responses/ProblemResponse'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/contract-years/{contractYear}/execution-lines/{executionLineId}/payment-allocations:
+    get:
+      tags: [Contracts, Budgets]
+      operationId: getPaymentAllocationSource
+      summary: 查询一条权威付款的分摊、已分摊和待分摊金额。
+      description: |
+        同时要求 CONTRACT_VIEW 与 BUDGET_VIEW，并重新应用来源合同和预算目标 DataScope。
+        汇总包含全部 active 分摊（包括历史月度目标和当前不可展开的目标）；权限外目标不返回名称，
+        hasHiddenAllocations 会明确提示可见列表不是完整明细。找不到 active 已支付来源时返回
+        PAYMENT_ALLOCATION_SOURCE_NOT_FOUND。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: contractYear, in: path, required: true, schema: {$ref: '#/components/schemas/FiscalYearNumber'}}
+        - {name: executionLineId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 权威付款及其精确分摊余额。, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentAllocationSourceView'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/contract-years/{contractYear}/execution-lines/{executionLineId}/allocation-targets:
+    get:
+      tags: [Contracts, Budgets]
+      operationId: listPaymentAllocationTargets
+      summary: 分页搜索同合同、受权且可承接现金分摊的预算合同明细。
+      description: |
+        仅返回 active DETAIL 项目下 paymentStatusCode=PAID 的明细；预算年度可与合同年度不同。
+        query 按项目名称、合同编号或合同名称作字面子串搜索，游标绑定当前用户、DataScope、来源和查询。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: contractYear, in: path, required: true, schema: {$ref: '#/components/schemas/FiscalYearNumber'}}
+        - {name: executionLineId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: query, in: query, required: false, schema: {type: string, maxLength: 200}}
+        - {name: cursor, in: query, required: false, schema: {$ref: '#/components/schemas/Cursor'}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200': {description: 受限新版分摊目标页。, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentAllocationTargetPage'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/budget-years/{budgetYear}/contract-details/{detailId}/payment-allocations:
+    get:
+      tags: [Budgets, Contracts]
+      operationId: getPaymentAllocationTarget
+      summary: 从预算合同明细回查收到的真实支付分摊。
+      description: |
+        同时要求 BUDGET_VIEW 与 CONTRACT_VIEW，并分别校验目标项目和来源合同 DataScope。
+        每条可见分摊返回来源实付、该来源全部 active 已分摊及剩余金额；权限外来源以
+        hasHiddenSources 提示，不泄露合同或付款标签。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: budgetYear, in: path, required: true, schema: {$ref: '#/components/schemas/FiscalYearNumber'}}
+        - {name: detailId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 预算目标及其收到的分摊。, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentAllocationTargetView'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/budget-years/{budgetYear}/contract-details/{detailId}/allocation-sources:
+    get:
+      tags: [Budgets, Contracts]
+      operationId: listPaymentAllocationSources
+      summary: 分页列出同合同的受权已支付来源候选。
+      description: |
+        仅返回 active、PAID 且所属合同 active、非 PENDING 的权威付款；已计提预算明细返回
+        PAYMENT_ALLOCATION_TARGET_NOT_PAID。每个候选同时返回全部 active 分摊后的来源余额。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: budgetYear, in: path, required: true, schema: {$ref: '#/components/schemas/FiscalYearNumber'}}
+        - {name: detailId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: cursor, in: query, required: false, schema: {$ref: '#/components/schemas/Cursor'}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200': {description: 受限权威付款来源页。, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentAllocationSourcePage'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/budget-years/{year}/payment-allocations:
+    post:
+      tags: [Budgets]
+      operationId: allocatePaidExecutionLine
+      summary: 新增、更正、停用或恢复一条真实支付分摊。
+      description: |
+        正常新版请求以 CONTRACT_DETAIL 明确指向预算合同明细；旧月度请求继续兼容且不得与新版目标混填。
+        仅 BUDGET_EDIT、目标项目 DataScope 允许且具有效 EditGrant 的会话可调用，预算年度必须 OPEN。
+        来源必须为同合同的 active PAID 权威付款，目标必须为 active DETAIL 项目的 PAID 明细；ACCRUED
+        返回 PAYMENT_ALLOCATION_TARGET_NOT_PAID，跨合同返回 PAYMENT_ALLOCATION_CONTRACT_MISMATCH。
+        服务端按合同根、付款行、来源全部分摊、预算目标的稳定顺序加锁，全部 active 分摊不得超过实付。
+        已有分摊的来源和目标不可改绑；更正需提交字符串 version，停用不物理删除。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - $ref: '#/components/parameters/FiscalYear'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PaymentAllocationRequest'}}}
+      responses:
+        '200': {description: 分摊已保存或重放结果。, content: {application/json: {schema: {$ref: '#/components/schemas/PaymentAllocationResponse'}}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/incidents:
+    get:
+      tags: [BusinessIncidents]
+      operationId: queryBusinessIncidents
+      summary: 按年度和可选状态、类型、严重度列出当前数据范围内的 active 经营异常。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: year, in: query, required: true, schema: {$ref: '#/components/schemas/FiscalYearNumber'}}
+        - {name: statusCode, in: query, required: false, schema: {$ref: '#/components/schemas/DictionaryCode'}}
+        - {name: typeCode, in: query, required: false, schema: {$ref: '#/components/schemas/DictionaryCode'}}
+        - {name: severityCode, in: query, required: false, schema: {$ref: '#/components/schemas/DictionaryCode'}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: pageSize, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: 范围内异常事项。, content: {application/json: {schema: {$ref: '#/components/schemas/BusinessIncidentPage'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+    post:
+      tags: [BusinessIncidents]
+      operationId: createBusinessIncident
+      summary: 创建经营异常并原子写入同年度、active 且范围内的合同和预算项目关联。
+      description: 仅 INCIDENT_EDIT、数据范围允许且具有效编辑授权的会话可调用；金额为分值字符串，CLOSED 必须填写 resolvedAt。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BusinessIncidentCreateRequest'}}}
+      responses:
+        '201': {description: 已创建或按相同幂等请求重放的异常事项。, content: {application/json: {schema: {$ref: '#/components/schemas/BusinessIncident'}}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/incidents/{id}:
+    get:
+      tags: [BusinessIncidents]
+      operationId: getBusinessIncident
+      summary: 读取授权范围内经营异常及仍可安全展示的关联摘要。
+      security: [{sessionCookie: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: 异常事项详情。, content: {application/json: {schema: {$ref: '#/components/schemas/BusinessIncident'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    put:
+      tags: [BusinessIncidents]
+      operationId: updateBusinessIncident
+      summary: 用乐观锁更新或软停用经营异常及其关联。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BusinessIncidentUpdateRequest'}}}
+      responses:
+        '200': {description: 已更新或重放的异常事项。, content: {application/json: {schema: {$ref: '#/components/schemas/BusinessIncident'}}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/incident-warnings:
+    get:
+      tags: [BusinessIncidents]
+      operationId: queryIncidentWarnings
+      summary: 查询当前数据范围内唯一已批准的预算季度计划合计预警。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: year, in: query, required: true, schema: {$ref: '#/components/schemas/FiscalYearNumber'}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: pageSize, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200': {description: 自动预警检查结果。, content: {application/json: {schema: {$ref: '#/components/schemas/IncidentWarningPage'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/incident-years/{year}/contracts/options:
+    get:
+      tags: [BusinessIncidents]
+      operationId: listIncidentContractOptions
+      summary: 列出当前用户可见的同年度 active 合同候选。
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/FiscalYear'}]
+      responses:
+        '200': {description: 合同候选。, content: {application/json: {schema: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/IncidentContractSummary'}}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+  /api/v1/incident-years/{year}/budget-projects/options:
+    get:
+      tags: [BusinessIncidents]
+      operationId: listIncidentBudgetProjectOptions
+      summary: 列出当前用户可见的同年度 active 预算项目候选。
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/FiscalYear'}]
+      responses:
+        '200': {description: 预算项目候选。, content: {application/json: {schema: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/IncidentBudgetProjectSummary'}}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+  /api/v1/reporting/overview:
+    get:
+      tags: [Reporting]
+      operationId: getReportingOverview
+      summary: 获取当前授权范围内的经营概览。
+      description: 服务端只根据已认证主体的 DataScopeContext 和其源域查看权限返回已登记指标；不会接受或扩大客户端范围。返回所选年度构成及以其为中心的五年对比，金额为分值十进制字符串。
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: year
+          in: query
+          required: false
+          description: 财政年度；缺省为服务端业务年度。
+          schema: {$ref: '#/components/schemas/FiscalYearNumber'}
+      responses:
+        '200': {description: 按实际权限范围裁剪的已登记指标及图表分组。, content: {application/json: {schema: {$ref: '#/components/schemas/ReportingOverview'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/reporting/query:
+    post:
+      tags: [Reporting]
+      operationId: queryRegisteredMetric
+      summary: 在当前授权范围内查询一个已登记指标。
+      description: 只接受有限 MetricRegistry 标识、维度和筛选值；服务端从固定计划生成绑定参数 SQL，拒绝 SQL、表、字段表达式、函数、任意操作符和客户端范围。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReportingQueryRequest'}}}
+      responses:
+        '200': {description: 受限指标聚合结果及口径元数据。, content: {application/json: {schema: {$ref: '#/components/schemas/MetricQueryResponse'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/reporting/details/query:
+    post:
+      tags: [Reporting]
+      operationId: queryRegisteredMetricDetails
+      summary: 回查已登记指标的范围内明细。
+      description: 使用与指标聚合相同的 MetricRegistry 定义、截止时间、允许筛选和服务端 DataScopeContext；不会信任请求中的范围声明。季度预算明细按完整项目分页，每页绝不拆分 Q1–Q4 行。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReportingQueryRequest'}}}
+      responses:
+        '200': {description: 受限、上限为 100 行的权威来源明细页；季度预算以完整项目为单位提供签名续页游标。, content: {application/json: {schema: {$ref: '#/components/schemas/MetricDetailResponse'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/import-jobs:
+    post:
+      tags: [ImportExport]
+      operationId: uploadImportJob
+      summary: 将版本化 XLSX 上传到暂存区，绝不直接写入业务表。
+      description: 解析器只根据工作簿信封中的模块、版本、单位和精确列名选择；请求参数不决定 V2/V3 解释方式。预算 V2 继续按月份和万元处理，预算 V3 按无月份明细和元处理。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - {name: module, in: query, required: true, schema: {type: string, enum: [BUDGET, CONTRACT]}}
+        - {name: year, in: query, required: true, schema: {$ref: '#/components/schemas/FiscalYearNumber'}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file: {type: string, format: binary, description: 仅接受不超过 10 MiB 的受控 XLSX 文件。}
+      responses:
+        '200': {description: 已创建暂存任务，格式或安全错误会以 INVALID 状态安全记录。, content: {application/json: {schema: {$ref: '#/components/schemas/ImportJob'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '415': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/import-jobs/{id}:
+    get:
+      tags: [ImportExport]
+      operationId: getImportJob
+      summary: 读取当前用户创建的导入任务状态。
+      security: [{sessionCookie: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: 导入任务状态和安全错误列表。, content: {application/json: {schema: {$ref: '#/components/schemas/ImportJob'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/import-jobs/{id}/validate:
+    post:
+      tags: [ImportExport]
+      operationId: validateImportJob
+      summary: 在可回滚的领域预检事务中验证暂存行。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: 已预检的任务；存在任一错误时状态为 INVALID。, content: {application/json: {schema: {$ref: '#/components/schemas/ImportJob'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/import-jobs/{id}/confirm:
+    post:
+      tags: [ImportExport]
+      operationId: confirmImportJob
+      summary: 原子确认一个 VALIDATED 导入任务。
+      description: 使用相同 Idempotency-Key 重试会重放同一确认结果；任务一旦 CONFIRMED 不可逆，其他 key 不能改写结果；任何一行写入失败都会回滚整次确认。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      responses:
+        '200': {description: 已确认或同确认键的安全重放。, content: {application/json: {schema: {$ref: '#/components/schemas/ImportJob'}}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/import-jobs/{id}/preview:
+    get:
+      tags: [ImportExport]
+      operationId: previewImportJob
+      summary: 查看暂存行和预检影响摘要，最多返回前 50 行。
+      security: [{sessionCookie: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: 安全暂存预览。, content: {application/json: {schema: {$ref: '#/components/schemas/ImportPreview'}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/import-jobs/{id}/errors:
+    get:
+      tags: [ImportExport]
+      operationId: downloadImportJobErrors
+      summary: 下载任务的 CSV 错误报告。
+      security: [{sessionCookie: []}]
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: UTF-8 CSV 错误报告。, content: {text/csv: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/import-export/templates/{module}:
+    get:
+      tags: [ImportExport]
+      operationId: downloadImportTemplate
+      summary: 下载含模块、版本、单位和精确列名信封的 XLSX 模板。
+      description: 预算和合同均默认 V3；version=2 显式下载历史 V2。预算 V2 为月份/万元模型，合同 V2 仅含根记录。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: module, in: path, required: true, schema: {type: string, enum: [BUDGET, CONTRACT]}}
+        - {name: version, in: query, required: false, description: 省略时为 3。, schema: {type: integer, enum: [2, 3], default: 3}}
+      responses:
+        '200': {description: 选定版本的 XLSX 模板。, content: {application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '429': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/import-export/budget-years/{year}/export:
+    get:
+      tags: [ImportExport]
+      operationId: exportScopedBudgetWorkbook
+      summary: 流式导出当前 DataScope 内、可受控回导的预算 XLSX 工作簿。
+      description: 默认导出无月份、金额单位为元的 V3；version=2 仅导出仍为 LEGACY 模型的月份/万元记录。V3 不包含服务端公式或历史快照输入列。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/FiscalYear'}
+        - {name: version, in: query, required: false, description: 省略时为 3。, schema: {type: integer, enum: [2, 3], default: 3}}
+      responses:
+        '200': {description: 仅包含授权范围内记录、且可按信封版本受控回导的 XLSX 流式导出。, content: {application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '413': {$ref: '#/components/responses/ProblemResponse'}
+        '429': {$ref: '#/components/responses/ProblemResponse'}
+        '503': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/import-export/contract-years/{year}/export:
+    get:
+      tags: [ImportExport]
+      operationId: exportScopedContractWorkbook
+      summary: 流式导出当前 DataScope 内、可受控回导的合同 XLSX 工作簿。
+      description: 默认导出按支付条款逐行、金额单位为元的 V3；version=2 显式导出历史根记录格式。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/FiscalYear'}
+        - {name: version, in: query, required: false, description: 省略时为 3。, schema: {type: integer, enum: [2, 3], default: 3}}
+      responses:
+        '200': {description: 仅包含授权范围内记录、且可受控回导的 XLSX 流式导出。, content: {application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '413': {$ref: '#/components/responses/ProblemResponse'}
+        '429': {$ref: '#/components/responses/ProblemResponse'}
+        '503': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/business-exports/budget-years/{year}:
+    get:
+      tags: [ImportExport]
+      operationId: exportReadableBudgetWorkbook
+      summary: 导出当前 DataScope 内、面向阅读的中文年度预算整表。
+      description: 文件包含公式结果和逐合同明细，不包含导入信封、内部标识或版本，因此不能回导。
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/FiscalYear'}]
+      responses:
+        '200': {description: 中文业务整表。, content: {application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '413': {$ref: '#/components/responses/ProblemResponse'}
+        '429': {$ref: '#/components/responses/ProblemResponse'}
+        '503': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/business-exports/contract-years/{year}:
+    get:
+      tags: [ImportExport]
+      operationId: exportReadableContractWorkbook
+      summary: 导出当前 DataScope 内、面向阅读的中文合同履约整表。
+      description: 合同支付条款逐行展示；文件不包含导入信封、内部标识或版本，因此不能回导。
+      security: [{sessionCookie: []}]
+      parameters: [{$ref: '#/components/parameters/FiscalYear'}]
+      responses:
+        '200': {description: 中文业务整表。, content: {application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '413': {$ref: '#/components/responses/ProblemResponse'}
+        '429': {$ref: '#/components/responses/ProblemResponse'}
+        '503': {$ref: '#/components/responses/ProblemResponse'}
+  /mcp/v1/business-platform:
+    post:
+      tags: [MCP]
+      operationId: businessPlatformMcp
+      summary: 受限远程 MCP JSON-RPC adapter。
+      description: >-
+        仅接受 Authorization: Bearer 服务账号 key。仅支持 initialize、tools/list 和 tools/call；
+        工具定义由服务器持久化 scope、DataScopeContext 和源域 read scope 决定。不会接受 query/header
+        key、SQL、表名、字段、函数、调用者身份或调用者数据范围。tools/call 的成功与业务拒绝都在
+        result.content[0].text 返回可解析 JSON，并带 isError。
+      security: [{mcpBearer: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/McpJsonRpcRequest'}
+      responses:
+        '200':
+          description: JSON-RPC success, protocol error, or tool result.
+          headers:
+            X-Request-Id: {$ref: '#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/McpJsonRpcResponse'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '400': {$ref: '#/components/responses/MalformedRequest'}
+components:
+  parameters:
+    FiscalYear:
+      name: year
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/FiscalYearNumber'
+    DictionaryType:
+      name: type
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/DictionaryCode'
+    DictionaryCode:
+      name: code
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/DictionaryCode'
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: 上一页响应返回的 nextCursor；首次查询不传。
+      schema:
+        $ref: '#/components/schemas/Cursor'
+    PageLimit:
+      name: limit
+      in: query
+      required: false
+      description: 单页最大记录数，默认值及实际最大值由具体 operation 声明。
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: SESSION
+      description: 由服务端登录响应设置的 HttpOnly 会话 Cookie。
+    csrfCookie:
+      type: apiKey
+      in: cookie
+      name: XSRF-TOKEN
+      description: GET /api/v1/auth/csrf 设置的同源 CSRF cookie。
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: 与 XSRF-TOKEN cookie 对应的 CSRF header；所有认证写请求必须提交。
+    mcpBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque service API key
+      description: >-
+        仅用于 POST /mcp/v1/business-platform 的服务账号 key。必须以 Authorization: Bearer 发送；
+        不支持 query 参数、cookie、X-Api-Key 或其它 header 变体。
+  headers:
+    RequestId:
+      description: 本次请求的安全关联 ID；无效或缺失的请求头值将由服务端替换为 UUID。
+      required: true
+      schema:
+        $ref: '#/components/schemas/RequestId'
+  responses:
+    MissingRequiredHeader:
+      description: 缺少必填请求头，响应 code 为 MISSING_REQUIRED_HEADER。
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    MalformedRequest:
+      description: 请求正文无法解析，响应 code 为 MALFORMED_REQUEST。
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    InternalError:
+      description: 意外服务端错误，响应 code 为 INTERNAL_ERROR。
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    ProblemResponse:
+      description: RFC 9457 标准问题响应。
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    RateLimited:
+      description: 认证凭据校验已达到服务端限额，响应 code 固定为 RATE_LIMITED。调用方不得重试直到限流窗口恢复。
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/RateLimitedProblem'
+    AuthenticationRequired:
+      description: 未认证，响应 code 为 AUTH_REQUIRED。
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    AccessDenied:
+      description: 无权访问，响应 code 为 FORBIDDEN。
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+    ValidationFailed:
+      description: 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+  schemas:
+    ImportError:
+      type: object
+      additionalProperties: false
+      required: [rowNumber, code, message]
+      properties:
+        rowNumber: {type: integer, minimum: 0}
+        columnName: {oneOf: [{type: string, maxLength: 64}, {type: 'null'}]}
+        code: {type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$'}
+        message: {type: string, maxLength: 500}
+    ImportJob:
+      type: object
+      additionalProperties: false
+      required: [id, module, year, templateVersion, fileSha256, status, rowCount, validRowCount, errorCount, errors]
+      properties:
+        id: {type: string, format: uuid}
+        module: {type: string, enum: [BUDGET, CONTRACT]}
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        templateVersion: {type: string, maxLength: 16}
+        fileSha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        status: {type: string, enum: [UPLOADED, INVALID, VALIDATED, CONFIRMED]}
+        rowCount: {type: integer, minimum: 0, maximum: 10000}
+        validRowCount: {type: integer, minimum: 0, maximum: 100}
+        errorCount: {type: integer, minimum: 0}
+        errorSummary: {oneOf: [{type: string, maxLength: 1000}, {type: 'null'}]}
+        errors: {type: array, items: {$ref: '#/components/schemas/ImportError'}}
+    ImportPreview:
+      type: object
+      additionalProperties: false
+      required: [rowCount, validRowCount, errorCount, rows, errors]
+      properties:
+        rowCount: {type: integer, minimum: 0, maximum: 10000}
+        validRowCount: {type: integer, minimum: 0, maximum: 100}
+        errorCount: {type: integer, minimum: 0}
+        rows:
+          type: array
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: {type: string}
+        errors: {type: array, items: {$ref: '#/components/schemas/ImportError'}}
+    McpJsonRpcRequest:
+      type: object
+      additionalProperties: false
+      required: [jsonrpc, method]
+      properties:
+        jsonrpc: {type: string, const: '2.0'}
+        id:
+          oneOf: [{type: string}, {type: integer}, {type: 'null'}]
+        method:
+          type: string
+          enum: [initialize, tools/list, tools/call]
+        params:
+          type: object
+          description: >-
+            initialize 和 tools/list 只接受其协议字段；tools/call 只接受 name 和 arguments，
+            arguments 必须满足已发现工具的 inputSchema。
+    McpJsonRpcResponse:
+      description: 成功与 JSON-RPC error 使用闭合、互斥分支；严格 OpenAPI 3.1 validator 可唯一匹配。
+      oneOf:
+        - $ref: '#/components/schemas/McpJsonRpcSuccess'
+        - $ref: '#/components/schemas/McpJsonRpcError'
+    McpJsonRpcSuccess:
+      type: object
+      additionalProperties: false
+      required: [jsonrpc, id, result]
+      properties:
+        jsonrpc: {type: string, const: '2.0'}
+        id:
+          oneOf: [{type: string}, {type: integer}, {type: 'null'}]
+        result:
+          oneOf:
+            - $ref: '#/components/schemas/McpInitializeResult'
+            - $ref: '#/components/schemas/McpToolsListResult'
+            - $ref: '#/components/schemas/McpToolResult'
+    McpJsonRpcError:
+      type: object
+      additionalProperties: false
+      required: [jsonrpc, id, error]
+      properties:
+        jsonrpc: {type: string, const: '2.0'}
+        id:
+          oneOf: [{type: string}, {type: integer}, {type: 'null'}]
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          description: 仅 JSON-RPC 协议/方法错误，绝不包含 key、scope 或内部查询信息。
+          properties:
+            code: {type: integer}
+            message: {type: string}
+    McpInitializeResult:
+      type: object
+      additionalProperties: false
+      required: [protocolVersion, capabilities, serverInfo]
+      properties:
+        protocolVersion: {type: string, const: '2025-06-18'}
+        capabilities:
+          type: object
+          additionalProperties: false
+          required: [tools]
+          properties:
+            tools: {type: object}
+        serverInfo:
+          type: object
+          additionalProperties: false
+          required: [name, version]
+          properties:
+            name: {type: string, const: smart-business-platform}
+            version: {type: string}
+    McpToolsListResult:
+      type: object
+      additionalProperties: false
+      required: [tools]
+      properties:
+        tools:
+          type: array
+          items:
+            type: object
+            required: [name, description, inputSchema]
+            properties:
+              name: {type: string}
+              description: {type: string}
+              inputSchema: {type: object}
+    McpToolResult:
+      type: object
+      additionalProperties: false
+      required: [isError, content]
+      properties:
+        isError: {type: boolean}
+        content:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, text]
+            properties:
+              type: {type: string, const: text}
+              text:
+                type: string
+                description: 可解析 JSON；工具成功数据或安全错误码。
+    ApiProblem:
+      type: object
+      description: RFC 9457 Problem Details 与平台稳定错误扩展字段。
+      required: [type, title, status, detail, code, requestId]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: 问题类型的稳定 URI。
+        title:
+          type: string
+          description: HTTP 状态的简短摘要。
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+          description: HTTP 状态码。
+        detail:
+          type: string
+          description: 面向调用者的安全详情，不包含 SQL、堆栈或内部实现信息。
+        instance:
+          type: string
+          format: uri-reference
+          description: 可选的问题实例 URI。
+        code:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]{0,63}$'
+          description: 稳定、可供客户端分支处理的平台错误码。
+        requestId:
+          $ref: '#/components/schemas/RequestId'
+        fieldErrors:
+          type: array
+          description: Bean Validation 失败时按字段提供的安全错误信息。
+          items:
+            $ref: '#/components/schemas/FieldError'
+        conflicts:
+          type: array
+          description: 版本冲突等可安全披露的字段冲突摘要。
+          items:
+            $ref: '#/components/schemas/Conflict'
+        closingIssues:
+          type: array
+          description: FISCAL_YEAR_CLOSE_BLOCKED 时由模块关闭检查器返回的安全阻断问题。
+          items:
+            $ref: '#/components/schemas/FiscalYearClosingIssue'
+        currentSnapshot:
+          oneOf:
+            - $ref: '#/components/schemas/ContractSheetItem'
+            - type: 'null'
+          description: 仅合同批量保存发生 OPTIMISTIC_LOCK_CONFLICT 时提供的、经授权后从服务端读取的当前真实聚合快照。
+        impactSummary:
+          oneOf:
+            - $ref: '#/components/schemas/ContractReferenceCounts'
+            - type: 'null'
+          description: 仅停用已被引用合同而返回 CONTRACT_REFERENCED 时提供的安全影响摘要。
+    RateLimitedProblem:
+      allOf:
+        - $ref: '#/components/schemas/ApiProblem'
+        - type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+              const: RATE_LIMITED
+              description: 限流响应的固定机器可读错误码。
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+          description: 安全且可展示的校验失败说明。
+    Conflict:
+      type: object
+      additionalProperties: false
+      required: [field, code]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+    RequestId:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
+      description: 安全的单行 ASCII token。服务端生成值为 UUID。
+    Cursor:
+      type: string
+      minLength: 1
+      maxLength: 2048
+      description: 不透明、仅可由服务端生成的游标；其中绑定排序和规范化筛选语义，调用方不得构造或解析。
+    CursorPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: {}
+        page:
+          type: object
+          additionalProperties: false
+          required: [limit, hasNext]
+          properties:
+            limit:
+              type: integer
+              minimum: 1
+              maximum: 200
+            nextCursor:
+              oneOf:
+                - $ref: '#/components/schemas/Cursor'
+                - type: 'null'
+            hasNext:
+              type: boolean
+    MoneyAmount:
+      type: string
+      pattern: '^-?(0|[1-9][0-9]*)$'
+      format: decimal-integer
+      description: 精确金额的十进制整数字符串。具体单位由字段描述说明；绝不为 JSON number。
+      examples: ['123456', '-100']
+    NonnegativeMoneyAmount:
+      type: string
+      pattern: '^(0|[1-9][0-9]*)$'
+      format: decimal-integer
+      description: 非负精确金额的十进制整数字符串，单位由字段说明明确；绝不为 JSON number。
+      examples: ['0', '123456']
+    Version:
+      type: string
+      pattern: '^(0|[1-9][0-9]*)$'
+      format: decimal-integer
+      description: 乐观锁版本的非负十进制整数字符串，避免 JavaScript number 精度丢失。
+      examples: ['0', '42']
+    FilterExpression:
+      type: object
+      additionalProperties: false
+      required: [field, operator, value]
+      description: |
+        白名单筛选表达式。仅允许已登记 field 和 operator；服务端必须按具体 operation
+        再收窄允许字段，且不得将此表达式拼接为 SQL。
+      properties:
+        field:
+          type: string
+          enum: [year, status, departmentId, businessGroupId, ownerId]
+        operator:
+          type: string
+          enum: [EQ, IN]
+        value:
+          oneOf:
+            - type: string
+              maxLength: 128
+            - type: array
+              minItems: 1
+              maxItems: 100
+              items:
+                type: string
+                maxLength: 128
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 128
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          format: password
+          writeOnly: true
+    CsrfToken:
+      type: object
+      additionalProperties: false
+      required: [token, headerName]
+      properties:
+        token:
+          type: string
+          description: 短暂用于当前同源请求；客户端不得持久化。
+        headerName:
+          type: string
+          enum: [X-XSRF-TOKEN]
+    EditGrantRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          format: password
+          writeOnly: true
+    EditGrantInfo:
+      type: object
+      additionalProperties: false
+      required: [expiresAt]
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+    SessionInfo:
+      type: object
+      additionalProperties: false
+      required: [userId, displayName, roles, permissions, dataScope]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        editGrantExpiresAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+          description: 当前会话有效编辑授权的到期时间；无授权或已过期时为 null。
+        dataScope:
+          type: object
+          additionalProperties: false
+          required: [kind]
+          properties:
+            kind:
+              type: string
+              enum: [ALL, DEPARTMENT, BUSINESS_GROUP, OWNER, NONE]
+            departmentIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+            businessGroupIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+            ownerIds:
+              type: array
+              items:
+                type: string
+                format: uuid
+    FiscalYearNumber:
+      type: integer
+      minimum: 1000
+      maximum: 9999
+      description: 四位业务年度。
+    FiscalYear:
+      type: object
+      additionalProperties: false
+      required: [year, status, version]
+      properties:
+        year:
+          $ref: '#/components/schemas/FiscalYearNumber'
+        status:
+          type: string
+          enum: [OPEN, CLOSED]
+        version:
+          $ref: '#/components/schemas/Version'
+    CreateFiscalYearRequest:
+      type: object
+      additionalProperties: false
+      required: [year]
+      properties:
+        year:
+          $ref: '#/components/schemas/FiscalYearNumber'
+    VersionRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+    DictionaryCode:
+      type: string
+      pattern: '^[A-Z][A-Z0-9_]{0,63}$'
+      description: 区分大小写的稳定机器 code，不接受展示标签替代 code。
+    DictionaryItem:
+      type: object
+      additionalProperties: false
+      required: [typeCode, code, labelRaw, effectiveFromYear, active, sortOrder, version]
+      properties:
+        typeCode:
+          $ref: '#/components/schemas/DictionaryCode'
+        code:
+          $ref: '#/components/schemas/DictionaryCode'
+        labelRaw:
+          type: string
+          maxLength: 255
+          description: 未改写的原始显示文字；历史展示应使用此字段。
+        parentCode:
+          oneOf:
+            - $ref: '#/components/schemas/DictionaryCode'
+            - type: 'null'
+        effectiveFromYear:
+          $ref: '#/components/schemas/FiscalYearNumber'
+        effectiveToYear:
+          oneOf:
+            - $ref: '#/components/schemas/FiscalYearNumber'
+            - type: 'null'
+        active:
+          type: boolean
+        sortOrder:
+          type: integer
+        version:
+          $ref: '#/components/schemas/Version'
+    CreateDictionaryItemRequest:
+      type: object
+      additionalProperties: false
+      required: [code, labelRaw, effectiveFromYear, sortOrder]
+      properties:
+        code:
+          $ref: '#/components/schemas/DictionaryCode'
+        labelRaw:
+          type: string
+          minLength: 1
+          maxLength: 255
+        parentCode:
+          $ref: '#/components/schemas/DictionaryCode'
+        effectiveFromYear:
+          $ref: '#/components/schemas/FiscalYearNumber'
+        effectiveToYear:
+          $ref: '#/components/schemas/FiscalYearNumber'
+        sortOrder:
+          type: integer
+          minimum: -1000000
+          maximum: 1000000
+    UpdateDictionaryLabelRequest:
+      type: object
+      additionalProperties: false
+      required: [labelRaw, version]
+      properties:
+        labelRaw:
+          type: string
+          minLength: 1
+          maxLength: 255
+        version:
+          $ref: '#/components/schemas/Version'
+    ContractLibraryQueryRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        search: {type: string, maxLength: 255}
+        cursor: {oneOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]}
+        limit: {type: integer, minimum: 1, maximum: 100, default: 50}
+        filters:
+          type: array
+          maxItems: 20
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/ContractFilterExpression'
+              - $ref: '#/components/schemas/ContractLibraryYearFilterExpression'
+        sort:
+          type: array
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, direction]
+            properties:
+              field: {type: string, enum: [groupSerial, year, contractNumber, name, expirationDate, active]}
+              direction: {type: string, enum: [ASC, DESC]}
+    ContractLibraryYearFilterExpression:
+      oneOf:
+        - $ref: '#/components/schemas/ContractLibraryYearEqualsFilter'
+        - $ref: '#/components/schemas/ContractLibraryYearInFilter'
+    ContractLibraryYearEqualsFilter:
+      type: object
+      additionalProperties: false
+      required: [field, operator, value]
+      properties:
+        field: {type: string, enum: [year]}
+        operator: {type: string, enum: [EQ]}
+        value: {type: string, pattern: '^[1-9][0-9]{3}$'}
+    ContractLibraryYearInFilter:
+      type: object
+      additionalProperties: false
+      required: [field, operator, value]
+      properties:
+        field: {type: string, enum: [year]}
+        operator: {type: string, enum: [IN]}
+        value:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {type: string, pattern: '^[1-9][0-9]{3}$'}
+    ContractOptionPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ContractOption'}}
+        page: {$ref: '#/components/schemas/ContractSheetPageInfo'}
+    ContractClauseLedgerBatchSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/ContractClauseLedgerUpsert'}}
+    ContractClauseLedgerUpsert:
+      type: object
+      additionalProperties: false
+      required: [contractNumber, name, executionLines]
+      properties:
+        id: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        version: {oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]}
+        contractNumber: {type: string, minLength: 1, maxLength: 255}
+        name: {type: string, minLength: 1, maxLength: 255}
+        active: {type: boolean, default: true}
+        counterparty: {oneOf: [{type: string, maxLength: 255}, {type: 'null'}]}
+        signedDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        effectiveStartDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        expirationDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        totalAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        archiveStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        contractStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        autoRenewCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        exposureCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        procurementMajorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        procurementMinorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        procurementFiveCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        tb1Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        tb2Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        tb3Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        details:
+          oneOf: [{$ref: '#/components/schemas/ContractMainDetails'}, {type: 'null'}]
+          description: 提交对象时替换扩展主字段。省略或为 null 时保留这组字段。
+        executionLines:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/ContractClauseUpsert'}
+    ContractMainDetails:
+      type: object
+      additionalProperties: false
+      properties:
+        vendorGroupName: {oneOf: [{type: string, maxLength: 255}, {type: 'null'}]}
+        projectOwnerName: {oneOf: [{type: string, maxLength: 255}, {type: 'null'}]}
+        handlerName: {oneOf: [{type: string, maxLength: 255}, {type: 'null'}]}
+        signatoryName: {oneOf: [{type: string, maxLength: 255}, {type: 'null'}]}
+        originalCopyCount: {oneOf: [{type: integer, minimum: 0, maximum: 2147483647}, {type: 'null'}]}
+        exposureAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        executedExposureAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        requestDepartmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        costDepartmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        remarks: {type: [string, 'null']}
+    ContractClauseUpsert:
+      type: object
+      additionalProperties: false
+      required: [clause]
+      properties:
+        id: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        version: {oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]}
+        sortOrder: {type: integer, minimum: 0, maximum: 1000000}
+        active: {type: boolean, default: true}
+        taxIncludedAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        taxExcludedAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        clause: {$ref: '#/components/schemas/ContractClauseTerms'}
+    ContractClauseTerms:
+      type: object
+      additionalProperties: false
+      properties:
+        text: {type: [string, 'null']}
+        payableAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        accrualStatus: {oneOf: [{type: string, enum: [ACCRUED, PAID]}, {type: 'null'}]}
+        accrualDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        accrualAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        paymentStatus: {oneOf: [{type: string, enum: [PAID, ACCRUED, NOT_REQUIRED]}, {type: 'null'}]}
+        paymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+    ContractLegacyFinancialReview:
+      type: object
+      additionalProperties: false
+      required: [source, status]
+      properties:
+        source: {type: string, enum: [CONTRACT_ROOT]}
+        status: {type: string, enum: [NEEDS_REVIEW]}
+        payableAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        accrualStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        lastYearAccrualCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        currentYearAccrualCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+    ContractSheetQueryRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        cursor:
+          oneOf:
+            - $ref: '#/components/schemas/Cursor'
+            - type: 'null'
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+        filters:
+          type: array
+          maxItems: 20
+          default: []
+          items: {$ref: '#/components/schemas/ContractFilterExpression'}
+        sort:
+          type: array
+          maxItems: 1
+          default: []
+          items: {$ref: '#/components/schemas/ContractSort'}
+    ContractFilterExpression:
+      type: object
+      additionalProperties: false
+      required: [field, operator, value]
+      properties:
+        field:
+          type: string
+          enum: [contractNumber, name, active, contractStatusCode, archiveStatusCode, expirationDate, procurementMajorCode, procurementMinorCode, procurementFiveCode, tb1Code, tb2Code, tb3Code]
+        operator:
+          type: string
+          enum: [EQ, IN, CONTAINS]
+        value:
+          oneOf:
+            - type: string
+              maxLength: 255
+            - type: boolean
+            - type: array
+              minItems: 1
+              maxItems: 100
+              items:
+                oneOf:
+                  - type: string
+                    maxLength: 255
+                  - type: boolean
+    ContractSort:
+      type: object
+      additionalProperties: false
+      required: [field, direction]
+      properties:
+        field:
+          type: string
+          enum: [contractNumber, name, expirationDate, active]
+        direction:
+          type: string
+          enum: [ASC, DESC]
+    ContractSheetBatchSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: 服务端按实际出现的可编辑 JSON property 精确计数；显式 null 与值为 0 的 property 都算一个，id、clientId、version 等不可编辑标识元数据不计入；根和子行合计不得超过 5,000。
+          items: {$ref: '#/components/schemas/ContractUpsertRequest'}
+    ContractUpsertRequest:
+      type: object
+      additionalProperties: false
+      required: [contractNumber, name, executionLines]
+      properties:
+        id:
+          oneOf: [{type: string, format: uuid}, {type: 'null'}]
+        version:
+          oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]
+        contractNumber:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: 保留输入原值；服务端以规范值执行全局唯一校验。创建后普通更新不可修改。
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        active:
+          type: boolean
+          default: true
+        counterparty:
+          oneOf: [{type: string, minLength: 1, maxLength: 255}, {type: 'null'}]
+        signedDate:
+          oneOf: [{type: string, format: date}, {type: 'null'}]
+        effectiveStartDate:
+          oneOf: [{type: string, format: date}, {type: 'null'}]
+        expirationDate:
+          oneOf: [{type: string, format: date}, {type: 'null'}]
+        totalAmountCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          description: 合同含税总价，单位为分。
+        payableAmountCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          description: 应付金额，单位为分。
+        archiveStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        contractStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        autoRenewCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        exposureCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        accrualStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        lastYearAccrualCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+        currentYearAccrualCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+        currentYearBudgetCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+        writeOffAmountCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+        procurementMajorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        procurementMinorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        procurementFiveCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        tb1Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        tb2Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        tb3Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        departmentId:
+          oneOf: [{type: string, format: uuid}, {type: 'null'}]
+        businessGroupId:
+          oneOf: [{type: string, format: uuid}, {type: 'null'}]
+        ownerId:
+          oneOf: [{type: string, format: uuid}, {type: 'null'}]
+        executionLines:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/ContractExecutionLineUpsertRequest'}
+    ContractExecutionLineUpsertRequest:
+      type: object
+      additionalProperties: false
+      required: [paymentStatus]
+      properties:
+        id:
+          oneOf: [{type: string, format: uuid}, {type: 'null'}]
+        version:
+          oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]
+          description: 新履约行必须为 null；已有履约行必须提供当前版本以执行乐观锁更新或软退役。
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        active:
+          type: boolean
+          default: true
+          description: 仅已有且版本匹配的 UNPAID 履约行可设为 false，以软退役保留事实；PAID 履约行不可退役。
+        paymentStageCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        paymentStatus:
+          type: string
+          enum: [PAID, UNPAID]
+        expectedPaymentDate:
+          oneOf: [{type: string, format: date}, {type: 'null'}]
+        actualPaymentDate:
+          oneOf: [{type: string, format: date}, {type: 'null'}]
+          description: paymentStatus 为 PAID 时必填；UNPAID 时必须为 null。
+        paymentAmountCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          description: 实际支付金额，单位为分。paymentStatus 为 PAID 时必填；UNPAID 时必须为 null。
+        taxIncludedAmountCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+        taxExcludedAmountCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+        inputTaxAmountCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+    ContractSheetResponse:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ContractSheetItem'}
+        page:
+          $ref: '#/components/schemas/ContractSheetPageInfo'
+    ContractSheetBatchSaveResponse:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/ContractSheetItem'}
+    ContractSheetPageInfo:
+      type: object
+      additionalProperties: false
+      required: [limit, hasNext, nextCursor]
+      properties:
+        limit: {type: integer, minimum: 1, maximum: 100}
+        hasNext: {type: boolean}
+        nextCursor:
+          oneOf: [{$ref: '#/components/schemas/Cursor'}, {type: 'null'}]
+    ContractSheetItem:
+      type: object
+      additionalProperties: false
+      required: [id, year, contractNumber, name, active, version, executionLines, referenceCounts]
+      properties:
+        id: {type: string, format: uuid}
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        contractNumber: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+        version: {$ref: '#/components/schemas/Version'}
+        groupSerial:
+          oneOf: [{type: string, pattern: '^[1-9][0-9]{0,18}$'}, {type: 'null'}]
+          description: 持久合同组序号。迁移前写入的历史幂等回放可能为空。
+        details: {oneOf: [{$ref: '#/components/schemas/ContractMainDetails'}, {type: 'null'}]}
+        legacyFinancialReview: {oneOf: [{$ref: '#/components/schemas/ContractLegacyFinancialReview'}, {type: 'null'}]}
+        counterparty: {oneOf: [{type: string}, {type: 'null'}]}
+        signedDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        effectiveStartDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        expirationDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        totalAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        payableAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        archiveStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        contractStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        autoRenewCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        exposureCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        accrualStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        lastYearAccrualCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        currentYearAccrualCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        currentYearBudgetCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        writeOffAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        procurementMajorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        procurementMinorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        procurementFiveCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        tb1Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        tb2Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        tb3Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        executionLines:
+          type: array
+          items: {$ref: '#/components/schemas/ContractExecutionLine'}
+        referenceCounts: {$ref: '#/components/schemas/ContractReferenceCounts'}
+    ContractExecutionLine:
+      type: object
+      additionalProperties: false
+      required: [id, version, sortOrder, active, paymentStatus]
+      properties:
+        id: {type: string, format: uuid}
+        version: {$ref: '#/components/schemas/Version'}
+        sortOrder: {type: integer}
+        active: {type: boolean}
+        paymentStageCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        paymentStatus: {type: string, enum: [PAID, UNPAID]}
+        expectedPaymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        actualPaymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        paymentAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        taxIncludedAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        taxExcludedAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        inputTaxAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        clause: {oneOf: [{$ref: '#/components/schemas/ContractClauseTerms'}, {type: 'null'}]}
+        calculatedInputTaxAmountCents:
+          oneOf: [{type: string, pattern: '^(0|-?[1-9][0-9]{0,18})$'}, {type: 'null'}]
+          description: 两个税基金额齐备时由服务端精确复算，允许负差额。
+    ContractReferenceCounts:
+      type: object
+      additionalProperties: false
+      required: [budgetProjects, paymentAllocations, incidents]
+      description: 停用时的只读影响摘要；budgetProjects、paymentAllocations 和 incidents 均为真实持久化引用计数，任一非零都会阻断停用。
+      properties:
+        budgetProjects: {type: integer, minimum: 0}
+        paymentAllocations: {type: integer, minimum: 0}
+        incidents: {type: integer, minimum: 0}
+    ContractFilterValuesRequest:
+      type: object
+      additionalProperties: false
+      required: [field]
+      properties:
+        field:
+          type: string
+          enum: [active, contractStatusCode, archiveStatusCode, procurementMajorCode, procurementMinorCode, procurementFiveCode, tb1Code, tb2Code, tb3Code]
+        filters:
+          type: array
+          maxItems: 19
+          default: []
+          items: {$ref: '#/components/schemas/ContractFilterExpression'}
+    ContractFilterValuesResponse:
+      type: object
+      additionalProperties: false
+      required: [field, values]
+      properties:
+        field: {type: string}
+        values:
+          type: array
+          maxItems: 500
+          items:
+            oneOf: [{type: string}, {type: boolean}]
+    NullableDictionaryCode:
+      oneOf:
+        - $ref: '#/components/schemas/DictionaryCode'
+        - type: 'null'
+    FiscalYearClosingIssue:
+      type: object
+      additionalProperties: false
+      required: [code, message, reference]
+      properties:
+        code:
+          type: string
+          pattern: '^[A-Z][A-Z0-9_]{0,63}$'
+        message:
+          type: string
+          maxLength: 500
+        reference:
+          type: string
+          maxLength: 128
+    ContractOption:
+      type: object
+      additionalProperties: false
+      required: [id, year, contractNumber, name, active, version]
+      properties:
+        id: {type: string, format: uuid}
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        contractNumber: {type: string}
+        name: {type: string}
+        active: {type: boolean}
+        version: {$ref: '#/components/schemas/Version'}
+    BudgetProjectQueryRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        cursor:
+          type: string
+          maxLength: 2048
+          description: 服务端签名、绑定年度、用户和 DataScope 的不透明续页游标；仅可使用上一页返回的值。
+        limit: {type: integer, minimum: 1, maximum: 100, default: 50}
+    BudgetProjectBatchSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: 服务端按实际出现的可编辑 JSON property 精确计数；显式 null 与值为 0 的 property 都算一个，id、clientId、version 等不可编辑标识元数据不计入；根和子行合计不得超过 5,000。
+          items: {$ref: '#/components/schemas/BudgetProjectUpsertRequest'}
+    BudgetModelVersion:
+      type: string
+      enum: [LEGACY, DETAIL]
+      description: LEGACY 为历史人工口径，DETAIL 为无月份合同明细口径；只允许显式 LEGACY → DETAIL。
+    BudgetDetailProjectBatchSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: 根项目及合同明细实际出现的可编辑 property 合计不得超过 5,000。
+          items: {$ref: '#/components/schemas/BudgetDetailProjectUpsertRequest'}
+    BudgetDetailProjectUpsertRequest:
+      type: object
+      additionalProperties: false
+      required: [modelVersion, projectName, primaryCategoryCode]
+      description: 无月份写入契约；不接受年度预计、逐行纳入预算、历史人工金额或项目级核销公式字段。
+      properties:
+        id: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        version: {oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]}
+        modelVersion: {$ref: '#/components/schemas/BudgetModelVersion'}
+        projectName: {type: string, minLength: 1, maxLength: 255}
+        primaryCategoryCode: {$ref: '#/components/schemas/DictionaryCode'}
+        secondaryCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        itCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        stockStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        projectStartDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        expectedAcceptanceDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        previousYearExecutedCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        projectAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        approvalAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        quarterOneTotalCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        quarterTwoTotalCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        quarterThreeTotalCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        quarterFourTotalCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        budgetAmountDescription: {oneOf: [{type: string}, {type: 'null'}]}
+        fixedAssetBudgetExcludingTaxCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        fixedAssetBudgetDescription: {oneOf: [{type: string}, {type: 'null'}]}
+        fixedAssetExecutedCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        remarks: {oneOf: [{type: string}, {type: 'null'}]}
+        active: {type: boolean, default: true}
+        departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupName: {oneOf: [{type: string, maxLength: 160}, {type: 'null'}]}
+        ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        ownerName: {oneOf: [{type: string, maxLength: 160}, {type: 'null'}]}
+        contractDetails:
+          type: array
+          maxItems: 1000
+          default: []
+          items: {$ref: '#/components/schemas/BudgetContractDetailUpsertRequest'}
+    BudgetContractDetailUpsertRequest:
+      type: object
+      additionalProperties: false
+      required: [contractFiscalYear, contractId, paymentStatusCode]
+      description: 一条支付约定对应一条预算合同明细；没有月份，也不接受服务端公式字段。
+      properties:
+        id: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        version: {oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]}
+        contractFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        contractId: {type: string, format: uuid}
+        paymentStatusCode:
+          type: string
+          enum: [PAID, ACCRUED]
+        paymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        paymentAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        writeOffAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        writeOffDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        executionRemarks: {oneOf: [{type: string}, {type: 'null'}]}
+        active: {type: boolean, default: true}
+    BudgetProjectUpsertRequest:
+      type: object
+      additionalProperties: false
+      required: [projectName, primaryCategoryCode, annualExpectedExpenditureCents]
+      properties:
+        id: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        version: {oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]}
+        projectName: {type: string, minLength: 1, maxLength: 255}
+        primaryCategoryCode: {$ref: '#/components/schemas/DictionaryCode'}
+        secondaryCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        projectStartDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        expectedAcceptanceDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        annualExpectedExpenditureCents:
+          $ref: '#/components/schemas/NonnegativeMoneyAmount'
+        quarterOneTotalCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        quarterTwoTotalCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        quarterThreeTotalCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        quarterFourTotalCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        totalCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        lastYearAccrualCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        currentYearAccrualCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        currentYearBudgetCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        writeOffAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        active: {type: boolean, default: true}
+        departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        monthlyDetails:
+          type: array
+          maxItems: 1000
+          default: []
+          items: {$ref: '#/components/schemas/BudgetMonthlyDetailUpsertRequest'}
+    BudgetMonthlyDetailUpsertRequest:
+      type: object
+      additionalProperties: false
+      required: [monthCode, contractId]
+      properties:
+        id: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        version: {oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]}
+        monthCode: {$ref: '#/components/schemas/DictionaryCode'}
+        contractId: {type: string, format: uuid}
+        plannedAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        active: {type: boolean, default: true}
+    BudgetProjectBatchSaveResponse:
+      type: object
+      additionalProperties: false
+      required: [items, warnings]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BudgetProject'}}
+        warnings: {type: array, items: {$ref: '#/components/schemas/BudgetWarning'}}
+    BudgetProjectPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BudgetProject'}}
+        page:
+          type: object
+          additionalProperties: false
+          required: [limit, nextCursor, hasNext]
+          properties:
+            limit: {type: integer, minimum: 1, maximum: 100}
+            nextCursor:
+              oneOf: [{type: string, maxLength: 2048}, {type: 'null'}]
+              description: 有下一页时传回可直接作为请求 cursor 的签名游标；末页为 null。
+            hasNext: {type: boolean}
+    BudgetProject:
+      type: object
+      additionalProperties: false
+      required: [id, year, modelVersion, projectName, primaryCategoryCode, annualExpectedExpenditureCents, quarterOneTotalCents, quarterTwoTotalCents, quarterThreeTotalCents, quarterFourTotalCents, active, version, contractDetails, monthlyDetails, legacyMonthlyDetails, actualPaymentSummary]
+      properties:
+        id: {type: string, format: uuid}
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        modelVersion: {$ref: '#/components/schemas/BudgetModelVersion'}
+        projectName: {type: string}
+        primaryCategoryCode: {$ref: '#/components/schemas/DictionaryCode'}
+        secondaryCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        itCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        stockStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        projectStartDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        expectedAcceptanceDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        previousYearExecutedCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        projectAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        approvalAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        annualExpectedExpenditureCents:
+          $ref: '#/components/schemas/NonnegativeMoneyAmount'
+          readOnly: true
+        quarterOneTotalCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        quarterTwoTotalCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        quarterThreeTotalCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        quarterFourTotalCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        totalCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          deprecated: true
+        lastYearAccrualCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          deprecated: true
+        currentYearAccrualCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          deprecated: true
+        currentYearBudgetCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          deprecated: true
+        writeOffAmountCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          deprecated: true
+        budgetAmountDescription: {oneOf: [{type: string}, {type: 'null'}]}
+        fixedAssetBudgetExcludingTaxCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        fixedAssetBudgetDescription: {oneOf: [{type: string}, {type: 'null'}]}
+        fixedAssetExecutedCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        remarks: {oneOf: [{type: string}, {type: 'null'}]}
+        legacyAnnualExpectedExpenditureCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          readOnly: true
+          deprecated: true
+        legacyProjectWriteOffCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          readOnly: true
+          deprecated: true
+        active: {type: boolean}
+        version: {$ref: '#/components/schemas/Version'}
+        departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupName: {oneOf: [{type: string}, {type: 'null'}]}
+        ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        ownerName: {oneOf: [{type: string}, {type: 'null'}]}
+        contractDetails: {type: array, items: {$ref: '#/components/schemas/BudgetContractDetail'}}
+        monthlyDetails:
+          type: array
+          deprecated: true
+          items: {$ref: '#/components/schemas/BudgetMonthlyDetail'}
+        legacyMonthlyDetails:
+          type: array
+          readOnly: true
+          deprecated: true
+          items: {$ref: '#/components/schemas/BudgetMonthlyDetail'}
+        actualPaymentSummary: {$ref: '#/components/schemas/BudgetPaymentSummary'}
+    BudgetContractDetail:
+      type: object
+      additionalProperties: false
+      required: [id, version, contractFiscalYear, contractId, paymentStatusCode, includedInAnnualBudgetCents, active, contractDisplayStatus]
+      properties:
+        id: {type: string, format: uuid}
+        version: {$ref: '#/components/schemas/Version'}
+        contractFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        contractId: {type: string, format: uuid}
+        paymentStatusCode:
+          type: string
+          enum: [PAID, ACCRUED]
+        paymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        paymentAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        writeOffAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        writeOffDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        includedInAnnualBudgetCents:
+          $ref: '#/components/schemas/NonnegativeMoneyAmount'
+          readOnly: true
+        executionRemarks: {oneOf: [{type: string}, {type: 'null'}]}
+        active: {type: boolean}
+        contractDisplayStatus:
+          type: string
+          enum: [AVAILABLE, LINKED_BUT_UNAVAILABLE]
+          readOnly: true
+        contractNumber:
+          oneOf: [{type: string}, {type: 'null'}]
+          readOnly: true
+        contractName:
+          oneOf: [{type: string}, {type: 'null'}]
+          readOnly: true
+    BudgetMonthlyDetail:
+      type: object
+      additionalProperties: false
+      required: [id, version, monthCode, contractId, active]
+      properties:
+        id: {type: string, format: uuid}
+        version: {$ref: '#/components/schemas/Version'}
+        monthCode: {$ref: '#/components/schemas/DictionaryCode'}
+        contractId: {type: string, format: uuid}
+        plannedAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        active: {type: boolean}
+    BudgetPaymentSummary:
+      type: object
+      additionalProperties: false
+      required: [allocatedPaymentCents]
+      properties:
+        allocatedPaymentCents:
+          $ref: '#/components/schemas/NonnegativeMoneyAmount'
+          description: 仅从 active contract_payment_allocation 聚合的只读实际支付分摊额。
+    BudgetWarning:
+      type: object
+      additionalProperties: false
+      required: [code, message, projectId]
+      properties:
+        code: {type: string, enum: [QUARTER_TOTAL_MISMATCH]}
+        message: {type: string}
+        projectId: {type: string, format: uuid}
+    LegacyPaymentAllocationRequest:
+      type: object
+      additionalProperties: false
+      required: [monthlyDetailId, executionLineId, allocationAmountCents]
+      properties:
+        id: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        version: {oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]}
+        targetModel: {type: string, enum: [LEGACY_MONTHLY]}
+        monthlyDetailId: {type: string, format: uuid}
+        executionLineId: {type: string, format: uuid}
+        allocationAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        active: {type: boolean, default: true}
+    ContractDetailPaymentAllocationRequest:
+      type: object
+      additionalProperties: false
+      required: [targetModel, budgetContractDetailId, executionLineId, allocationAmountCents]
+      properties:
+        id: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        version: {oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]}
+        targetModel: {type: string, enum: [CONTRACT_DETAIL]}
+        budgetContractDetailId: {type: string, format: uuid}
+        executionLineId: {type: string, format: uuid}
+        allocationAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        active: {type: boolean, default: true}
+    PaymentAllocationRequest:
+      oneOf:
+        - $ref: '#/components/schemas/LegacyPaymentAllocationRequest'
+        - $ref: '#/components/schemas/ContractDetailPaymentAllocationRequest'
+    PaymentAllocationResponse:
+      type: object
+      additionalProperties: false
+      required: [id, version, targetModel, monthlyDetailId, budgetContractDetailId, executionLineId,
+        active, allocationAmountCents, sourcePaymentAmountCents, allocatedAmountCents, remainingUnallocatedCents]
+      properties:
+        id: {type: string, format: uuid}
+        version: {$ref: '#/components/schemas/Version'}
+        targetModel: {type: string, enum: [LEGACY_MONTHLY, CONTRACT_DETAIL]}
+        monthlyDetailId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        budgetContractDetailId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        executionLineId: {type: string, format: uuid}
+        active: {type: boolean}
+        allocationAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        sourcePaymentAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        allocatedAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        remainingUnallocatedCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+    PaymentAllocationItem:
+      type: object
+      additionalProperties: false
+      required: [id, version, targetModel, monthlyDetailId, budgetContractDetailId, budgetFiscalYear,
+        targetProjectId, targetProjectName, targetContractId, targetContractNumber, targetContractName,
+        active, allocationAmountCents]
+      properties:
+        id: {type: string, format: uuid}
+        version: {$ref: '#/components/schemas/Version'}
+        targetModel: {type: string, enum: [LEGACY_MONTHLY, CONTRACT_DETAIL]}
+        monthlyDetailId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        budgetContractDetailId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        budgetFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        targetProjectId: {type: string, format: uuid}
+        targetProjectName: {type: string}
+        targetContractId: {type: string, format: uuid}
+        targetContractNumber: {type: string}
+        targetContractName: {type: string}
+        active: {type: boolean}
+        allocationAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+    PaymentAllocationSourceView:
+      type: object
+      additionalProperties: false
+      required: [contractFiscalYear, contractId, contractNumber, contractName, executionLineId,
+        actualPaymentDate, sourcePaymentAmountCents, sourceVersion, allocatedAmountCents,
+        remainingUnallocatedCents, hasHiddenAllocations, allocations]
+      properties:
+        contractFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        contractId: {type: string, format: uuid}
+        contractNumber: {type: string}
+        contractName: {type: string}
+        executionLineId: {type: string, format: uuid}
+        actualPaymentDate: {type: string, format: date}
+        sourcePaymentAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        sourceVersion: {$ref: '#/components/schemas/Version'}
+        allocatedAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        remainingUnallocatedCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        hasHiddenAllocations: {type: boolean}
+        allocations: {type: array, items: {$ref: '#/components/schemas/PaymentAllocationItem'}}
+    PaymentAllocationTargetOption:
+      type: object
+      additionalProperties: false
+      required: [budgetFiscalYear, budgetContractDetailId, budgetProjectId, projectName,
+        contractFiscalYear, contractId, contractNumber, contractName, paymentStatusCode,
+        paymentDate, paymentAmountCents, version]
+      properties:
+        budgetFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        budgetContractDetailId: {type: string, format: uuid}
+        budgetProjectId: {type: string, format: uuid}
+        projectName: {type: string}
+        contractFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        contractId: {type: string, format: uuid}
+        contractNumber: {type: string}
+        contractName: {type: string}
+        paymentStatusCode: {type: string, enum: [PAID]}
+        paymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        paymentAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        version: {$ref: '#/components/schemas/Version'}
+    PaymentAllocationTargetPage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PaymentAllocationTargetOption'}}
+        page: {$ref: '#/components/schemas/ContractSheetPageInfo'}
+    PaymentAllocationTargetAllocation:
+      type: object
+      additionalProperties: false
+      required: [id, version, executionLineId, sourceContractFiscalYear, sourceContractId,
+        sourceContractNumber, sourceContractName, actualPaymentDate, sourcePaymentAmountCents,
+        sourceAllocatedAmountCents, sourceRemainingUnallocatedCents, active, allocationAmountCents]
+      properties:
+        id: {type: string, format: uuid}
+        version: {$ref: '#/components/schemas/Version'}
+        executionLineId: {type: string, format: uuid}
+        sourceContractFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        sourceContractId: {type: string, format: uuid}
+        sourceContractNumber: {type: string}
+        sourceContractName: {type: string}
+        actualPaymentDate: {type: string, format: date}
+        sourcePaymentAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        sourceAllocatedAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        sourceRemainingUnallocatedCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        active: {type: boolean}
+        allocationAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+    PaymentAllocationTargetView:
+      type: object
+      additionalProperties: false
+      required: [budgetFiscalYear, budgetContractDetailId, budgetProjectId, projectName,
+        contractFiscalYear, contractId, contractNumber, contractName, paymentStatusCode,
+        paymentDate, paymentAmountCents, receivedAllocatedAmountCents, hasHiddenSources, allocations]
+      properties:
+        budgetFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        budgetContractDetailId: {type: string, format: uuid}
+        budgetProjectId: {type: string, format: uuid}
+        projectName: {type: string}
+        contractFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        contractId: {type: string, format: uuid}
+        contractNumber: {type: string}
+        contractName: {type: string}
+        paymentStatusCode: {type: string, enum: [PAID, ACCRUED]}
+        paymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        paymentAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        receivedAllocatedAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        hasHiddenSources: {type: boolean}
+        allocations: {type: array, items: {$ref: '#/components/schemas/PaymentAllocationTargetAllocation'}}
+    PaymentAllocationSourceOption:
+      type: object
+      additionalProperties: false
+      required: [contractFiscalYear, contractId, contractNumber, contractName, executionLineId,
+        actualPaymentDate, sourcePaymentAmountCents, sourceVersion, allocatedAmountCents,
+        remainingUnallocatedCents]
+      properties:
+        contractFiscalYear: {$ref: '#/components/schemas/FiscalYearNumber'}
+        contractId: {type: string, format: uuid}
+        contractNumber: {type: string}
+        contractName: {type: string}
+        executionLineId: {type: string, format: uuid}
+        actualPaymentDate: {type: string, format: date}
+        sourcePaymentAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        sourceVersion: {$ref: '#/components/schemas/Version'}
+        allocatedAmountCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        remainingUnallocatedCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+    PaymentAllocationSourcePage:
+      type: object
+      additionalProperties: false
+      required: [items, page]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PaymentAllocationSourceOption'}}
+        page: {$ref: '#/components/schemas/ContractSheetPageInfo'}
+    IncidentContractSummary:
+      type: object
+      additionalProperties: false
+      required: [id, contractNumber, name]
+      properties:
+        id: {type: string, format: uuid}
+        contractNumber: {type: string}
+        name: {type: string}
+    IncidentBudgetProjectSummary:
+      type: object
+      additionalProperties: false
+      required: [id, projectName]
+      properties:
+        id: {type: string, format: uuid}
+        projectName: {type: string}
+    BusinessIncidentCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [year, title, occurredOn, typeCode, severityCode, statusCode, description]
+      properties:
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        title: {type: string, minLength: 1, maxLength: 255}
+        occurredOn: {type: string, format: date}
+        typeCode: {$ref: '#/components/schemas/DictionaryCode'}
+        severityCode: {$ref: '#/components/schemas/DictionaryCode'}
+        statusCode:
+          allOf: [{$ref: '#/components/schemas/DictionaryCode'}]
+          description: 必须为 PENDING、IN_PROGRESS、RESOLVED 或 CLOSED 中一个 active/effective 字典值；CLOSED 必须提供 resolvedAt。
+        description: {type: string, minLength: 1}
+        impactDescription: {oneOf: [{type: string}, {type: 'null'}]}
+        estimatedImpactCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        responsiblePerson: {oneOf: [{type: string, maxLength: 255}, {type: 'null'}]}
+        responsibleDepartment: {oneOf: [{type: string, maxLength: 255}, {type: 'null'}]}
+        measuresTaken: {oneOf: [{type: string}, {type: 'null'}]}
+        followUp: {oneOf: [{type: string}, {type: 'null'}]}
+        resolution: {oneOf: [{type: string}, {type: 'null'}]}
+        resolvedAt: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        active: {type: boolean, default: true}
+        departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        contractIds: {type: array, maxItems: 500, items: {type: string, format: uuid}, default: []}
+        budgetProjectIds: {type: array, maxItems: 500, items: {type: string, format: uuid}, default: []}
+    BusinessIncidentUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [year, title, occurredOn, typeCode, severityCode, statusCode, description, version]
+      properties:
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        title: {type: string, minLength: 1, maxLength: 255}
+        occurredOn: {type: string, format: date}
+        typeCode: {$ref: '#/components/schemas/DictionaryCode'}
+        severityCode: {$ref: '#/components/schemas/DictionaryCode'}
+        statusCode:
+          allOf: [{$ref: '#/components/schemas/DictionaryCode'}]
+          description: 必须为 PENDING、IN_PROGRESS、RESOLVED 或 CLOSED 中一个 active/effective 字典值；CLOSED 必须提供 resolvedAt。
+        description: {type: string, minLength: 1}
+        impactDescription: {oneOf: [{type: string}, {type: 'null'}]}
+        estimatedImpactCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        responsiblePerson: {oneOf: [{type: string, maxLength: 255}, {type: 'null'}]}
+        responsibleDepartment: {oneOf: [{type: string, maxLength: 255}, {type: 'null'}]}
+        measuresTaken: {oneOf: [{type: string}, {type: 'null'}]}
+        followUp: {oneOf: [{type: string}, {type: 'null'}]}
+        resolution: {oneOf: [{type: string}, {type: 'null'}]}
+        resolvedAt: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        active: {type: boolean, default: true}
+        departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        contractIds: {type: array, maxItems: 500, items: {type: string, format: uuid}, default: []}
+        budgetProjectIds: {type: array, maxItems: 500, items: {type: string, format: uuid}, default: []}
+        version:
+          allOf: [{$ref: '#/components/schemas/Version'}]
+          description: 必须为当前乐观锁版本的 canonical ASCII decimal string。
+    BusinessIncident:
+      type: object
+      additionalProperties: false
+      required: [id, year, title, occurredOn, typeCode, severityCode, statusCode, description, active, version, contracts, budgetProjects]
+      properties:
+        id: {type: string, format: uuid}
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        title: {type: string}
+        occurredOn: {type: string, format: date}
+        typeCode: {$ref: '#/components/schemas/DictionaryCode'}
+        severityCode: {$ref: '#/components/schemas/DictionaryCode'}
+        statusCode: {$ref: '#/components/schemas/DictionaryCode'}
+        description: {type: string}
+        impactDescription: {oneOf: [{type: string}, {type: 'null'}]}
+        estimatedImpactCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        responsiblePerson: {oneOf: [{type: string}, {type: 'null'}]}
+        responsibleDepartment: {oneOf: [{type: string}, {type: 'null'}]}
+        measuresTaken: {oneOf: [{type: string}, {type: 'null'}]}
+        followUp: {oneOf: [{type: string}, {type: 'null'}]}
+        resolution: {oneOf: [{type: string}, {type: 'null'}]}
+        resolvedAt: {oneOf: [{type: string, format: date}, {type: 'null'}]}
+        active: {type: boolean}
+        departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
+        version: {$ref: '#/components/schemas/Version'}
+        contracts: {type: array, items: {$ref: '#/components/schemas/IncidentContractSummary'}}
+        budgetProjects: {type: array, items: {$ref: '#/components/schemas/IncidentBudgetProjectSummary'}}
+    BusinessIncidentPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, total, hasNext]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BusinessIncident'}}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+        total: {type: integer, format: int64, minimum: 0}
+        hasNext: {type: boolean}
+    IncidentWarning:
+      type: object
+      additionalProperties: false
+      required: [code, budgetProjectId, projectName, annualExpectedExpenditureCents,
+        quarterPlanTotalCents, differenceCents]
+      properties:
+        code: {type: string, enum: [QUARTER_TOTAL_MISMATCH]}
+        budgetProjectId: {type: string, format: uuid}
+        projectName: {type: string}
+        annualExpectedExpenditureCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        quarterPlanTotalCents: {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+        differenceCents: {type: string, pattern: '^(0|-?[1-9][0-9]{0,64})$'}
+    IncidentWarningPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, total, hasNext, checkState]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/IncidentWarning'}}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+        total: {type: integer, format: int64, minimum: 0}
+        hasNext: {type: boolean}
+        checkState: {type: string, enum: [RESULTS, NO_WARNINGS, NO_RULE_RESULTS]}
+    ReportingQueryRequest:
+      type: object
+      additionalProperties: false
+      description: 仅包含已登记指标的有限 DSL 标记和值；没有范围、SQL、表、字段表达式、函数或排序字段。cursor 为明细分页的服务端签名续页游标，聚合查询拒绝该字段。
+      required: [metricId, year]
+      properties:
+        metricId:
+          type: string
+          enum: [BUDGET_ANNUAL_EXPECTED, BUDGET_QUARTER_PLANNED, CONTRACT_TOTAL, CONTRACT_PAYABLE, CONTRACT_ACCRUAL, CONTRACT_PAID, BUDGET_PROJECT_PAID, CONTRACT_EXPOSURE, INCIDENT_ESTIMATED_IMPACT]
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        groupBy:
+          type: string
+          enum: [NONE, MONTH, QUARTER, PRIMARY_CATEGORY]
+          description: 每项指标仅允许其 MetricRegistry 登记的维度；未传时使用指标默认维度。
+        filters:
+          type: array
+          maxItems: 10
+          default: []
+          items: {$ref: '#/components/schemas/ReportingFilter'}
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+          description: 返回行数上限。BUDGET_QUARTER_PLANNED 聚合固定按 Q1、Q2、Q3、Q4 顺序返回；明细请求必须至少为 4，且以完整四季度项目为单位在该上限内分页。
+        asOf:
+          type: string
+          format: date-time
+          description: 可选查询快照时间；续页和下钻必须继承首页返回的 asOf，不得晚于服务端当前时间。
+        cursor:
+          type: string
+          maxLength: 2048
+          description: 所有明细指标通用的不透明续页游标，与用户、DataScope、指标、年度、筛选、limit 和 asOf 绑定；首次请求不传。
+    ReportingFilter:
+      type: object
+      additionalProperties: false
+      required: [field, operator, values]
+      properties:
+        field:
+          type: string
+          enum: [PRIMARY_CATEGORY, CONTRACT_STATUS, PAYMENT_MONTH]
+          description: 每项指标仅允许其 MetricRegistry 登记的筛选字段。
+        operator:
+          type: string
+          enum: [EQ, IN]
+        values:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {type: string, minLength: 1, maxLength: 64}
+    ReportingScope:
+      type: object
+      additionalProperties: false
+      description: 实际用于查询的服务端身份范围摘要，而非客户端声明的范围。
+      required: [kind, departmentIds, businessGroupIds, ownerIds]
+      properties:
+        kind: {type: string, enum: [ALL, DEPARTMENT, BUSINESS_GROUP, OWNER, NONE]}
+        departmentIds: {type: array, items: {type: string, format: uuid}}
+        businessGroupIds: {type: array, items: {type: string, format: uuid}}
+        ownerIds: {type: array, items: {type: string, format: uuid}}
+    AppliedReportingFilter:
+      type: object
+      additionalProperties: false
+      required: [field, operator, values]
+      properties:
+        field: {type: string, enum: [PRIMARY_CATEGORY, CONTRACT_STATUS, PAYMENT_MONTH]}
+        operator: {type: string, enum: [EQ, IN]}
+        values: {type: array, items: {type: string}}
+    AppliedReportingQuery:
+      type: object
+      additionalProperties: false
+      required: [year, groupBy, filters, limit]
+      properties:
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        groupBy: {type: string, enum: [NONE, MONTH, QUARTER, PRIMARY_CATEGORY]}
+        filters: {type: array, items: {$ref: '#/components/schemas/AppliedReportingFilter'}}
+        limit: {type: integer, minimum: 1, maximum: 100}
+    MetricRow:
+      type: object
+      additionalProperties: false
+      required: [group, amountCents]
+      properties:
+        group: {oneOf: [{type: string}, {type: 'null'}]}
+        amountCents:
+          $ref: '#/components/schemas/NonnegativeMoneyAmount'
+          description: 分值金额十进制字符串，绝不为 JSON number。
+    MetricQueryResponse:
+      type: object
+      additionalProperties: false
+      required: [metricId, unit, calculation, sources, definitionVersion, asOf, scope, appliedQuery, rows, dataState, yearSeries]
+      properties:
+        metricId: {type: string}
+        unit: {type: string, const: CNY_CENTS}
+        calculation: {type: string}
+        sources: {type: array, items: {type: string}}
+        definitionVersion: {type: string}
+        asOf: {type: string, format: date-time}
+        scope: {$ref: '#/components/schemas/ReportingScope'}
+        appliedQuery: {$ref: '#/components/schemas/AppliedReportingQuery'}
+        rows: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/MetricRow'}}
+        dataState: {$ref: '#/components/schemas/MetricDataState'}
+        yearSeries:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items: {$ref: '#/components/schemas/MetricYearPoint'}
+    MetricDataState:
+      type: string
+      enum: [READY, ZERO, NOT_ESTIMATED, NO_RECORDS_IN_SCOPE, EMPTY_DATABASE, REQUEST_FAILED]
+      description: 已有非零结果、真实零、尚未估算、范围内无记录、业务空库或请求失败。
+    MetricYearPoint:
+      type: object
+      additionalProperties: false
+      required: [year, amountCents, dataState]
+      properties:
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        amountCents:
+          oneOf:
+            - {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+            - {type: 'null'}
+          description: READY 和 ZERO 时为精确分值字符串；无金额语义或失败时为 null。
+        dataState: {$ref: '#/components/schemas/MetricDataState'}
+    MetricDetailRow:
+      type: object
+      additionalProperties: false
+      required: [id, subjectId, subjectLabel, period, amountCents, isEstimated]
+      properties:
+        id: {type: string, format: uuid}
+        subjectId: {type: string, format: uuid}
+        subjectLabel: {type: string}
+        period: {oneOf: [{type: string}, {type: 'null'}]}
+        amountCents:
+          oneOf:
+            - {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+            - {type: 'null'}
+          description: 已估算时为分值十进制字符串；未估算时为 null，绝不伪装为零。
+        isEstimated: {type: boolean}
+    MetricDetailResponse:
+      type: object
+      additionalProperties: false
+      required: [metricId, unit, calculation, sources, definitionVersion, asOf, scope, appliedQuery, rows, selectedTotalCents, dataState, hasNext, nextCursor]
+      properties:
+        metricId: {type: string}
+        unit: {type: string, const: CNY_CENTS}
+        calculation: {type: string}
+        sources: {type: array, items: {type: string}}
+        definitionVersion: {type: string}
+        asOf: {type: string, format: date-time}
+        scope: {$ref: '#/components/schemas/ReportingScope'}
+        appliedQuery: {$ref: '#/components/schemas/AppliedReportingQuery'}
+        rows: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/MetricDetailRow'}}
+        selectedTotalCents:
+          oneOf:
+            - {$ref: '#/components/schemas/NonnegativeMoneyAmount'}
+            - {type: 'null'}
+        dataState: {$ref: '#/components/schemas/MetricDataState'}
+        hasNext: {type: boolean}
+        nextCursor:
+          oneOf: [{type: string, maxLength: 2048}, {type: 'null'}]
+          description: 有下一页时传回可直接作为请求 cursor 的签名游标；末页为 null。
+    ReportingOverview:
+      type: object
+      additionalProperties: false
+      required: [year, comparisonYears, asOf, scope, metrics]
+      properties:
+        year: {$ref: '#/components/schemas/FiscalYearNumber'}
+        comparisonYears:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items: {$ref: '#/components/schemas/FiscalYearNumber'}
+        asOf: {type: string, format: date-time}
+        scope: {$ref: '#/components/schemas/ReportingScope'}
+        metrics: {type: array, items: {$ref: '#/components/schemas/MetricQueryResponse'}}
