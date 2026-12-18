@@ -41,14 +41,6 @@ public final class BudgetDetailValidationService {
             dictionaryResolver.requireActiveChild(
                     project.secondaryCategoryCode(), BUDGET_CATEGORY, primary.code(), year);
         }
-        if ("EXPENSE_CAPITAL".equals(primary.parentCode())) {
-            if (project.projectStartDate() == null || project.expectedAcceptanceDate() == null) {
-                throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "CAPITAL_PROJECT_DATES_REQUIRED");
-            }
-            if (project.projectStartDate().isAfter(project.expectedAcceptanceDate())) {
-                throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "CAPITAL_PROJECT_DATE_ORDER_INVALID");
-            }
-        }
         if (project.itCategoryCode() != null) {
             dictionaryResolver.requireActive(project.itCategoryCode(), "BUDGET_IT_CATEGORY", year);
         }

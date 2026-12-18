@@ -37,12 +37,11 @@ class ImportEditableCellCountTest {
                 "PAID", null, MoneyCents.of(100_000), MoneyCents.of(5_000), null, "备注", true);
         BudgetDetailProjectCommand budget = new BudgetDetailProjectCommand(null, null, BudgetModelVersion.DETAIL,
                 "项目", "CAT_1_OPERATIONS", "CAT_1_1_INFORMATION_SYSTEM_OPERATIONS", null, null,
-                null, null,
                 null, null, null,
                 null, null, null, null,
                 null, null, null, null, null,
                 true, null, null, "数据组", null, "张三", List.of(detail));
 
-        assertEquals(35, ImportService.editableCellCount(budget));
+        assertEquals(33, ImportService.editableCellCount(budget));
     }
 }

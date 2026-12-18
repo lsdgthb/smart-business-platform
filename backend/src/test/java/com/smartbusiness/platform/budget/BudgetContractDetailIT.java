@@ -207,8 +207,6 @@ class BudgetContractDetailIT {
         project.put("businessGroupName", "数据组");
         project.put("ownerName", "张三");
         project.put("stockStatusCode", "STOCK_NEW");
-        project.put("projectStartDate", "2026-01-01");
-        project.put("expectedAcceptanceDate", "2026-12-31");
         project.put("previousYearExecutedCents", "123456");
         project.put("projectAmountCents", "56000000");
         project.put("approvalAmountCents", "55000000");
@@ -261,8 +259,6 @@ class BudgetContractDetailIT {
         assertEquals("数据组", reloaded.path("businessGroupName").asText());
         assertEquals("张三", reloaded.path("ownerName").asText());
         assertEquals("STOCK_NEW", reloaded.path("stockStatusCode").asText());
-        assertEquals("2026-01-01", reloaded.path("projectStartDate").asText());
-        assertEquals("2026-12-31", reloaded.path("expectedAcceptanceDate").asText());
         assertEquals("123456", reloaded.path("previousYearExecutedCents").asText());
         assertEquals("56000000", reloaded.path("projectAmountCents").asText());
         assertEquals("55000000", reloaded.path("approvalAmountCents").asText());
@@ -282,31 +278,33 @@ class BudgetContractDetailIT {
     }
 
     @Test
-    void requiresCapitalDatesAndRejectsPaymentStatusesOutsidePaidAndAccrued() {
+    void savesCapitalProjectWithoutDatesAndRejectsPaymentStatusesOutsidePaidAndAccrued() {
         String contractId = "10000000-0000-0000-0000-000000000015";
         insertContract(contractId, 2025, "HT-2025-VALIDATION-001", "新版预算校验合同", VISIBLE_DEPARTMENT_ID);
         SessionCookies editor = editableSession();
 
-        Map<String, Object> missingDates = new java.util.LinkedHashMap<>();
-        missingDates.put("modelVersion", "DETAIL");
-        missingDates.put("projectName", "缺少资本项目日期");
-        missingDates.put("primaryCategoryCode", "CAT_4_SYSTEM_CONSTRUCTION");
-        missingDates.put("secondaryCategoryCode", "CAT_4_1_DEVELOPMENT_TESTING_EXISTING");
-        missingDates.put("departmentId", VISIBLE_DEPARTMENT_ID.toString());
-        missingDates.put("contractDetails", List.of(Map.of(
+        Map<String, Object> noDates = new java.util.LinkedHashMap<>();
+        noDates.put("modelVersion", "DETAIL");
+        noDates.put("projectName", "缺少资本项目日期");
+        noDates.put("primaryCategoryCode", "CAT_4_SYSTEM_CONSTRUCTION");
+        noDates.put("secondaryCategoryCode", "CAT_4_1_DEVELOPMENT_TESTING_EXISTING");
+        noDates.put("departmentId", VISIBLE_DEPARTMENT_ID.toString());
+        noDates.put("contractDetails", List.of(Map.of(
                 "contractFiscalYear", 2025,
                 "contractId", contractId,
                 "paymentStatusCode", "PAID",
                 "paymentAmountCents", "100")));
 
-        ResponseEntity<JsonNode> missingDatesResponse = rest.exchange(
+        ResponseEntity<JsonNode> noDatesResponse = rest.exchange(
                 url("/api/v1/budget-years/2026/projects/detail-batch-save"), HttpMethod.POST,
-                new HttpEntity<>(Map.of("items", List.of(missingDates)),
-                        withIdempotency(editor, "detail-capital-dates-required")),
+                new HttpEntity<>(Map.of("items", List.of(noDates)),
+                        withIdempotency(editor, "detail-capital-dates-optional")),
                 JsonNode.class);
 
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, missingDatesResponse.getStatusCode());
-        assertEquals("CAPITAL_PROJECT_DATES_REQUIRED", missingDatesResponse.getBody().path("code").asText());
+        assertEquals(HttpStatus.OK, noDatesResponse.getStatusCode());
+        assertTrue(noDatesResponse.getBody().path("items").get(0)
+                .path("projectStartDate").isMissingNode() == false
+                || noDatesResponse.getBody().path("items").get(0).path("projectStartDate").isNull());
 
         Map<String, Object> unsupportedStatus = new java.util.LinkedHashMap<>();
         unsupportedStatus.put("modelVersion", "DETAIL");
@@ -331,7 +329,7 @@ class BudgetContractDetailIT {
                 unsupportedStatusResponse.getBody().path("code").asText());
         assertEquals(0, jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM budget_project
-                WHERE project_name IN ('缺少资本项目日期', '不得保存的无须支付状态')
+                WHERE project_name = '不得保存的无须支付状态'
                 """, Integer.class));
     }
 

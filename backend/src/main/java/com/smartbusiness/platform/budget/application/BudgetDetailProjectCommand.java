@@ -1,6 +1,5 @@
 package com.smartbusiness.platform.budget.application;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,8 +15,6 @@ public record BudgetDetailProjectCommand(
         String secondaryCategoryCode,
         String itCategoryCode,
         String stockStatusCode,
-        LocalDate projectStartDate,
-        LocalDate expectedAcceptanceDate,
         MoneyCents previousYearExecutedCents,
         MoneyCents projectAmountCents,
         MoneyCents approvalAmountCents,
@@ -48,10 +45,11 @@ public record BudgetDetailProjectCommand(
         if (id == null && Boolean.FALSE.equals(active)) {
             throw new IllegalArgumentException("New detail-model budget projects must be active");
         }
-        if (modelVersion == null || projectName == null || projectName.isBlank()
-                || primaryCategoryCode == null || primaryCategoryCode.isBlank()) {
-            throw new IllegalArgumentException("A detail-model budget project needs a model, name, and primary category");
+        if (modelVersion == null || primaryCategoryCode == null || primaryCategoryCode.isBlank()) {
+            throw new IllegalArgumentException("A detail-model budget project needs a model and primary category");
         }
+        // Newly inserted rows may be saved before any data is typed in; blank names stay editable.
+        projectName = projectName == null ? "" : projectName.trim();
         businessGroupName = normalizeBusinessLabel(businessGroupName, "business group name");
         ownerName = normalizeBusinessLabel(ownerName, "owner name");
         contractDetails = contractDetails == null ? List.of() : List.copyOf(contractDetails);

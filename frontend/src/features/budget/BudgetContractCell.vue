@@ -3,23 +3,34 @@ import type { ICellRendererParams } from 'ag-grid-community'
 import type { BudgetDetailGridRow } from './budgetRows'
 
 type ContractCellParams = ICellRendererParams<BudgetDetailGridRow, string | null> & {
-  canAddDetail?: () => boolean
-  onAddDetail?: (projectId: string) => void
+  canEdit?: () => boolean
+  onOpen?: (row: BudgetDetailGridRow, mode: 'add' | 'rebind') => void
 }
 
-defineProps<{ params: ContractCellParams }>()
+const props = defineProps<{ params: ContractCellParams }>()
+
+function mode(row: BudgetDetailGridRow | undefined): 'add' | 'rebind' | null {
+  if (!row || !row.sourceId || !props.params.canEdit?.()) return null
+  return row.detailId ? 'rebind' : 'add'
+}
 </script>
 
 <template>
   <span class="budget-contract-cell">
-    <button v-if="params.data?.addDetail && params.data.sourceId" type="button" data-testid="budget-add-contract"
-      :disabled="!params.canAddDetail?.()" @click.stop="params.onAddDetail?.(params.data.sourceId)">＋新增合同</button>
-    <span :title="params.value || ''">{{ params.value || '—' }}</span>
+    <button v-if="mode(params.data)" type="button" class="budget-contract-pick" data-testid="budget-contract-pick"
+      :title="mode(params.data) === 'rebind' ? '点击改绑合同' : '点击选择并新增合同'"
+      @click.stop="params.onOpen?.(params.data!, mode(params.data)!)">
+      <span class="budget-contract-value">{{ params.value || (mode(params.data) === 'rebind' ? '未选择合同' : '＋选择合同') }}</span>
+      <span class="budget-contract-caret" aria-hidden="true">▾</span>
+    </button>
+    <span v-else :title="params.value || ''">{{ params.value || '—' }}</span>
   </span>
 </template>
 
 <style>
-.business-grid .budget-contract-cell { display: grid; gap: 1px; align-content: center; min-height: 100%; line-height: 1.15; }
-.business-grid .budget-contract-cell button { justify-self: start; min-height: 0; padding: 1px 4px; border: 0; border-radius: 3px; background: #edf4ff; color: #315f91; font-size: 10px; cursor: pointer; }
-.business-grid .budget-contract-cell button:disabled { color: #8b98a8; cursor: not-allowed; }
+.business-grid .budget-contract-cell { display: block; align-content: center; min-height: 100%; }
+.business-grid .budget-contract-pick { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 0; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; background: #edf4ff; color: #315f91; font: inherit; text-align: left; cursor: pointer; }
+.business-grid .budget-contract-pick:hover, .business-grid .budget-contract-pick:focus-visible { border-color: var(--platform-blue); background: #e1ecff; outline: none; }
+.business-grid .budget-contract-pick .budget-contract-value { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.business-grid .budget-contract-pick .budget-contract-caret { color: #7189a6; font-size: 10px; }
 </style>

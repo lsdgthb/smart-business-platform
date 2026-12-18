@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BudgetProject, ContractOption } from '@/api/generated/types.gen'
 import BusinessSheet from '@/components/business-sheet/BusinessSheet.vue'
 import { useAuthStore } from '@/stores/auth'
-import BudgetContractPicker from './BudgetContractPicker.vue'
-import BudgetProjectCreateDialog from './BudgetProjectCreateDialog.vue'
+import BudgetContractSelectDialog from './BudgetContractSelectDialog.vue'
 import BudgetSheetPage from './BudgetSheetPage.vue'
 import type { BudgetDetailGridRow } from './budgetRows'
 
@@ -173,7 +172,7 @@ describe('BudgetSheetPage DETAIL 整表', () => {
   })
 
 
-  it('从空分类正常入口新增项目，分类保持只读并立即出现在内存整表', async () => {
+  it('从空分类新增项目直接插入可编辑空行，无表单弹窗，立即出现在内存整表', async () => {
     const wrapper = await mountPage(vi.fn(), [])
     const sheet = wrapper.findComponent(BusinessSheet)
     const row = (sheet.props('rows') as unknown as BudgetDetailGridRow[])[0]!
@@ -181,30 +180,32 @@ describe('BudgetSheetPage DETAIL 整表', () => {
 
     primary.cellRendererParams!.onAddProject!(row)
     await flushPromises()
-    const dialog = wrapper.findComponent(BudgetProjectCreateDialog)
-    expect(dialog.exists()).toBe(true)
-    await dialog.get('[data-testid="budget-project-name"]').setValue('新建网络项目')
-    await dialog.get('form').trigger('submit')
-    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="budget-project-name"]').exists()).toBe(false)
 
-    expect((wrapper.findComponent(BusinessSheet).props('rows') as unknown as BudgetDetailGridRow[])).toContainEqual(
-      expect.objectContaining({
-        projectName: '新建网络项目', primaryCategoryCode: 'CAT_1_OPERATIONS',
-        secondaryCategoryCode: 'CAT_1_1_INFORMATION_SYSTEM_OPERATIONS',
-      }),
-    )
+    const rows = wrapper.findComponent(BusinessSheet).props('rows') as unknown as BudgetDetailGridRow[]
+    expect(rows).toContainEqual(expect.objectContaining({
+      projectName: '', sourceId: expect.any(String),
+      primaryCategoryCode: 'CAT_1_OPERATIONS',
+      secondaryCategoryCode: 'CAT_1_1_INFORMATION_SYSTEM_OPERATIONS',
+      rowEditable: true, modelVersion: 'DETAIL',
+    }))
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('未保存')
   })
 
-  it('新增跨年合同明细插在项目现有明细上方且只新增一条', async () => {
+  it('操作列新增合同确认后插在项目现有明细上方且只新增一条', async () => {
     const base = project({ contractDetails: [] })
     const wrapper = await mountPage(vi.fn(), [base])
     const sheet = wrapper.findComponent(BusinessSheet)
-    const contractColumn = (sheet.props('columnDefs') as unknown as TestColumn[]).find((column) => column.field === 'contractNumber')!
-    contractColumn.cellRendererParams!.onAddDetail!(base.id)
+    const actionsColumn = (sheet.props('columnDefs') as Array<{ colId?: string; cellRendererParams?: { onAddDetail?: (id: string) => void } }>)
+      .find((column) => column.colId === 'actions')!
+    actionsColumn.cellRendererParams!.onAddDetail!(base.id)
     await flushPromises()
+    const dialog = wrapper.findComponent(BudgetContractSelectDialog)
+    expect(dialog.exists()).toBe(true)
+    expect(dialog.props('mode')).toBe('add')
     const option: ContractOption = { id: 'contract-2025', year: 2025, contractNumber: 'HT-2025-X', name: '跨年候选', active: true, version: '1' }
-    wrapper.findComponent(BudgetContractPicker).vm.$emit('select', option)
+    dialog.vm.$emit('confirm', option)
     await flushPromises()
 
     const rows = wrapper.findComponent(BusinessSheet).props('rows') as unknown as BudgetDetailGridRow[]
@@ -212,6 +213,48 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     expect(rows.find((row) => row.contractId === 'contract-2025')).toMatchObject({
       contractFiscalYear: 2025, contractNumber: 'HT-2025-X', paymentStatusCode: 'ACCRUED',
     })
+  })
+
+  it('二级分类新增项目后合同编号列可点击选择并新增合同', async () => {
+    const base = project({ contractDetails: [] })
+    const wrapper = await mountPage(vi.fn(), [base])
+    const sheet = wrapper.findComponent(BusinessSheet)
+    const rows = sheet.props('rows') as unknown as BudgetDetailGridRow[]
+    const anchor = rows.find((row) => row.sourceId === base.id && !row.detailId)!
+    const contractColumn = (sheet.props('columnDefs') as Array<{ field?: string; cellRendererParams?: { canEdit?: () => boolean; onOpen?: (row: BudgetDetailGridRow, mode: 'add' | 'rebind') => void } }>)
+      .find((column) => column.field === 'contractNumber')!
+    expect(contractColumn.cellRendererParams!.canEdit!()).toBe(true)
+    contractColumn.cellRendererParams!.onOpen!(anchor, 'add')
+    await flushPromises()
+    const dialog = wrapper.findComponent(BudgetContractSelectDialog)
+    expect(dialog.props('mode')).toBe('add')
+    dialog.vm.$emit('confirm', { id: 'contract-new', year: 2026, contractNumber: 'HT-2026-A', name: '首个合同', active: true, version: '1' })
+    await flushPromises()
+
+    const after = wrapper.findComponent(BusinessSheet).props('rows') as unknown as BudgetDetailGridRow[]
+    expect(after.find((row) => row.contractId === 'contract-new')).toMatchObject({
+      contractNumber: 'HT-2026-A', contractName: '首个合同',
+    })
+  })
+
+  it('已有明细行点击合同编号可改绑并自动带出名称', async () => {
+    const wrapper = await mountPage(vi.fn())
+    const sheet = wrapper.findComponent(BusinessSheet)
+    const rows = sheet.props('rows') as unknown as BudgetDetailGridRow[]
+    const target = rows.find((row) => row.detailId === 'detail-1')!
+    const contractColumn = (sheet.props('columnDefs') as Array<{ field?: string; cellRendererParams?: { canEdit?: () => boolean; onOpen?: (row: BudgetDetailGridRow, mode: 'add' | 'rebind') => void } }>)
+      .find((column) => column.field === 'contractNumber')!
+    contractColumn.cellRendererParams!.onOpen!(target, 'rebind')
+    await flushPromises()
+    const dialog = wrapper.findComponent(BudgetContractSelectDialog)
+    expect(dialog.props('mode')).toBe('rebind')
+    expect(dialog.props('current')).toMatchObject({ contractNumber: 'HT-2025-001' })
+    dialog.vm.$emit('confirm', { id: 'contract-new', year: 2026, contractNumber: 'HT-2026-NEW', name: '改绑合同', active: true, version: '1' })
+    await flushPromises()
+
+    const after = wrapper.findComponent(BusinessSheet).props('rows') as unknown as BudgetDetailGridRow[]
+    const rebound = after.find((row) => row.detailId === 'detail-1')!
+    expect(rebound).toMatchObject({ contractId: 'contract-new', contractNumber: 'HT-2026-NEW', contractName: '改绑合同' })
   })
 
   it('409 冲突具体展示第二条合同、服务器金额和本地草稿金额', async () => {
@@ -237,7 +280,7 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('未保存')
   })
 
-  it('有限部门权限的新项目必须选择归属，并与业务分类字段分开保存', async () => {
+  it('有限部门权限直接新增空行时自动绑定首个可用归属，无需表单', async () => {
     const fetch = vi.fn()
     for (const item of initialResponses([])) fetch.mockResolvedValueOnce(item)
     stubBudgetFetch(fetch)
@@ -250,14 +293,10 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     const primary = (sheet.props('columnDefs') as unknown as TestColumn[]).find((column) => column.field === 'primaryCategoryCode')!
     primary.cellRendererParams!.onAddProject!(row)
     await flushPromises()
-    const dialog = wrapper.findComponent(BudgetProjectCreateDialog)
-    await dialog.get('[data-testid="budget-project-name"]').setValue('部门 B 项目')
-    await dialog.get('[data-testid="budget-project-ownership"]').setValue('departmentId:dept-b')
-    await dialog.get('form').trigger('submit')
 
     const inserted = (wrapper.findComponent(BusinessSheet).props('rows') as unknown as BudgetDetailGridRow[])[0]
     expect(inserted).toMatchObject({
-      departmentId: 'dept-b', primaryCategoryCode: 'CAT_1_OPERATIONS',
+      projectName: '', departmentId: 'dept-a', primaryCategoryCode: 'CAT_1_OPERATIONS',
       secondaryCategoryCode: 'CAT_1_1_INFORMATION_SYSTEM_OPERATIONS',
     })
   })
@@ -313,37 +352,5 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     expect(rows[0]).toMatchObject({ sourceId: null, projectName: '待新增项目' })
     expect(wrapper.text()).not.toContain('仅属于 2026 的草稿')
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('没有修改')
-  })
-
-  it('预算已支付明细打开分摊，已计提明细打开不可分摊说明，均不依赖编辑态', async () => {
-    const fetch = vi.fn()
-    for (const item of initialResponses()) fetch.mockResolvedValueOnce(item)
-    stubBudgetFetch(fetch)
-    authorize(['BUDGET_VIEW', 'CONTRACT_VIEW'])
-    const allocationStub = {
-      name: 'PaymentAllocationDrawer',
-      props: ['context'],
-      template: '<div data-testid="payment-allocation-drawer">{{ context.side }}:{{ context.budgetYear }}:{{ context.detailId }}</div>',
-    }
-    const wrapper = mount(BudgetSheetPage, {
-      global: { plugins: [pinia], stubs: { AgGridVue: gridStub, PaymentAllocationDrawer: allocationStub } },
-    })
-    await flushPromises()
-
-    const sheet = wrapper.findComponent(BusinessSheet)
-    const rows = sheet.props('rows') as unknown as BudgetDetailGridRow[]
-    const actionColumn = (sheet.props('columnDefs') as Array<{ colId?: string; cellRenderer?: (params: unknown) => HTMLElement; cellRendererParams?: object }>)
-      .find((column) => column.colId === 'allocationActions')!
-    const paidCell = actionColumn.cellRenderer!({ ...actionColumn.cellRendererParams, data: rows.find((row) => row.detailId === 'detail-1') })
-    const paidButton = paidCell.querySelector('button')!
-    expect(paidButton.textContent).toBe('支付分摊')
-    paidButton.click()
-    await flushPromises()
-    expect(wrapper.get('[data-testid="payment-allocation-drawer"]').text()).toBe('target:2026:detail-1')
-
-    wrapper.findComponent({ name: 'PaymentAllocationDrawer' }).vm.$emit('close')
-    await flushPromises()
-    const accruedCell = actionColumn.cellRenderer!({ ...actionColumn.cellRendererParams, data: rows.find((row) => row.detailId === 'detail-2') })
-    expect(accruedCell.querySelector('button')?.textContent).toBe('查看不可分摊说明')
   })
 })

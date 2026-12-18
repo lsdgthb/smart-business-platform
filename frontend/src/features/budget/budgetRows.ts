@@ -232,6 +232,21 @@ export function buildBudgetGridRows(
  * retained as insertion anchors; fixed category branches are retained even when an entire year is
  * empty. The row id deliberately remains the detail id so edits can never alias sibling details.
  */
+function centsValue(value: string | null | undefined): bigint {
+  if (value == null || value === '') return 0n
+  try { return BigInt(value) } catch { return 0n }
+}
+
+/** 本年度预计支出 = 一季度 + 二季度 + 三季度 + 四季度（本地实时计算，保存后仍以服务器公式为准）。 */
+function quarterSumCents(...quarters: Array<string | null | undefined>): string {
+  return quarters.reduce((sum, value) => sum + centsValue(value), 0n).toString()
+}
+
+/** 纳入当年预算金额 = 支付金额 − 核销金额（本地实时计算，保存后仍以服务器公式为准）。 */
+function includedCents(payment: string | null | undefined, writeOff: string | null | undefined): string {
+  return (centsValue(payment) - centsValue(writeOff)).toString()
+}
+
 export function buildBudgetDetailGridRows(
   branches: readonly BudgetCategoryBranch[],
   projects: readonly BudgetProject[],
@@ -260,6 +275,11 @@ export function buildBudgetDetailGridRows(
 
     for (const project of group) {
       const details = project.contractDetails.filter((detail) => detail.active)
+      const isDetailModel = project.modelVersion === 'DETAIL'
+      const annualExpected = isDetailModel
+        ? quarterSumCents(project.quarterOneTotalCents, project.quarterTwoTotalCents,
+            project.quarterThreeTotalCents, project.quarterFourTotalCents)
+        : project.annualExpectedExpenditureCents
       if (details.length === 0) {
         rows.push({
           ...project,
@@ -269,6 +289,7 @@ export function buildBudgetDetailGridRows(
           detailId: null,
           detailVersion: null,
           detailActive: null,
+          annualExpectedExpenditureCents: annualExpected,
           addDetail: allowInsert && project.modelVersion === 'DETAIL',
           rowEditable: project.modelVersion === 'DETAIL',
         })
@@ -287,6 +308,8 @@ export function buildBudgetDetailGridRows(
           detailActive: detail.active,
           contractNumber: unavailable ? '已关联（信息暂不可用）' : detail.contractNumber,
           contractName: unavailable ? '已关联（信息暂不可用）' : detail.contractName,
+          annualExpectedExpenditureCents: annualExpected,
+          includedInAnnualBudgetCents: includedCents(detail.paymentAmountCents, detail.writeOffAmountCents),
           addDetail: allowInsert && project.modelVersion === 'DETAIL' && detailIndex === 0,
           rowEditable: project.modelVersion === 'DETAIL',
         })

@@ -9,7 +9,6 @@ export const budgetChangedProjectLimitMessage =
 
 export const budgetProjectEditableFields = new Set([
   'projectName', 'itCategoryCode', 'businessGroupName', 'ownerName', 'stockStatusCode',
-  'projectStartDate', 'expectedAcceptanceDate',
   'previousYearExecutedCents', 'projectAmountCents', 'approvalAmountCents', 'quarterOneTotalCents',
   'quarterTwoTotalCents', 'quarterThreeTotalCents', 'quarterFourTotalCents', 'budgetAmountDescription',
   'fixedAssetBudgetExcludingTaxCents', 'fixedAssetBudgetDescription', 'fixedAssetExecutedCents', 'remarks',
@@ -37,8 +36,6 @@ export interface NewBudgetProjectInput {
   businessGroupName?: string | null
   ownerId?: string | null
   ownerName?: string | null
-  projectStartDate?: string | null
-  expectedAcceptanceDate?: string | null
 }
 
 function clone<T>(value: T): T {
@@ -67,8 +64,6 @@ function createProject(input: NewBudgetProjectInput): BudgetProject {
     projectName: input.projectName,
     primaryCategoryCode: input.primaryCategoryCode,
     secondaryCategoryCode: input.secondaryCategoryCode,
-    projectStartDate: input.projectStartDate ?? null,
-    expectedAcceptanceDate: input.expectedAcceptanceDate ?? null,
     annualExpectedExpenditureCents: '0',
     quarterOneTotalCents: '0',
     quarterTwoTotalCents: '0',
@@ -161,8 +156,15 @@ export function useBudgetDetailDraft() {
 
   function locateProject(rowId: string, candidates: readonly BudgetProject[]): BudgetProject | undefined {
     const direct = rowId.startsWith('project:') ? rowId.slice('project:'.length) : rowId
-    return candidates.find((project) => project.id === direct
-      || project.contractDetails.some((detail) => detail.id === rowId))
+    return candidates.find((project) => project.id === direct || project.id === rowId
+      || project.contractDetails.some((detail) => detail.id === rowId || rowId === `${project.id}:detail:${detail.id}`))
+  }
+
+  /** Detail grid rows use the composite id `${projectId}:detail:${detailId}`; extract the detail id. */
+  function detailIdFromRow(rowId: string): string | null {
+    const marker = ':detail:'
+    const index = rowId.lastIndexOf(marker)
+    return index < 0 ? null : rowId.slice(index + marker.length)
   }
 
   function applyGridUpdates(updates: readonly BudgetGridUpdate[]): SheetChangeResult {
@@ -176,7 +178,8 @@ export function useBudgetDetailDraft() {
         continue
       }
       if (!budgetDetailEditableFields.has(update.field as never)) continue
-      const detail = project.contractDetails.find((item) => item.id === update.rowId)
+      const targetDetailId = detailIdFromRow(update.rowId) ?? update.rowId
+      const detail = project.contractDetails.find((item) => item.id === targetDetailId)
       if (detail) (detail as unknown as Record<string, unknown>)[update.field] = update.value
     }
     return mutate(next)
@@ -195,6 +198,35 @@ export function useBudgetDetailDraft() {
     const detail = createDetail(option)
     project.contractDetails = [detail, ...project.contractDetails]
     return mutate(next).applied ? detail.id : null
+  }
+
+  /** Switches an existing detail to another real contract; payment facts are kept untouched. */
+  function rebindDetail(projectId: string, detailId: string, option: ContractOption): boolean {
+    const next = clone(projects.value)
+    const project = next.find((item) => item.id === projectId)
+    const index = project?.contractDetails.findIndex((item) => item.id === detailId && item.active) ?? -1
+    if (!project || index < 0) return false
+    project.contractDetails[index] = {
+      ...project.contractDetails[index],
+      contractId: option.id,
+      contractFiscalYear: option.year,
+      contractNumber: option.contractNumber,
+      contractName: option.name,
+      contractDisplayStatus: 'AVAILABLE',
+    }
+    return mutate(next).applied
+  }
+
+  /** 删除整行：未保存的草稿直接移除；已存在的项目置为停用，保存时软删除。 */
+  function retireProject(projectId: string): boolean {
+    const next = clone(projects.value)
+    const project = next.find((item) => item.id === projectId)
+    if (!project) return false
+    if (project.id.startsWith('draft-project-')) {
+      return mutate(next.filter((item) => item.id !== projectId)).applied
+    }
+    project.active = false
+    return mutate(next).applied
   }
 
   function retireDetail(projectId: string, detailId: string): void {
@@ -267,7 +299,9 @@ export function useBudgetDetailDraft() {
     applyGridUpdates,
     insertProject,
     insertDetail,
+    rebindDetail,
     retireDetail,
+    retireProject,
     discard,
     startSave,
     finishSave,

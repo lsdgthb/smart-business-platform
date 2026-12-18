@@ -296,7 +296,7 @@ public interface BudgetMapper {
     @Insert("""
             INSERT INTO budget_project (
                 id, fiscal_year, model_version, project_name, primary_category_code, secondary_category_code,
-                it_category_code, stock_status_code, project_start_date, expected_acceptance_date,
+                it_category_code, stock_status_code,
                 previous_year_executed_cents, project_amount_cents, approval_amount_cents,
                 annual_expected_expenditure_cents, quarter_one_total_cents, quarter_two_total_cents,
                 quarter_three_total_cents, quarter_four_total_cents, budget_amount_description,
@@ -305,7 +305,7 @@ public interface BudgetMapper {
                 created_at, created_by, updated_at, updated_by)
             VALUES (
                 #{id}, #{year}, #{modelVersion}, #{projectName}, #{primaryCategoryCode}, #{secondaryCategoryCode},
-                #{itCategoryCode}, #{stockStatusCode}, #{projectStartDate}, #{expectedAcceptanceDate},
+                #{itCategoryCode}, #{stockStatusCode},
                 #{previousYearExecutedCents}, #{projectAmountCents}, #{approvalAmountCents},
                 #{annualExpectedExpenditureCents}, #{quarterOneTotalCents}, #{quarterTwoTotalCents},
                 #{quarterThreeTotalCents}, #{quarterFourTotalCents}, #{budgetAmountDescription},
@@ -321,7 +321,6 @@ public interface BudgetMapper {
                 model_version = #{modelVersion}, project_name = #{projectName},
                 primary_category_code = #{primaryCategoryCode}, secondary_category_code = #{secondaryCategoryCode},
                 it_category_code = #{itCategoryCode}, stock_status_code = #{stockStatusCode},
-                project_start_date = #{projectStartDate}, expected_acceptance_date = #{expectedAcceptanceDate},
                 previous_year_executed_cents = #{previousYearExecutedCents},
                 project_amount_cents = #{projectAmountCents}, approval_amount_cents = #{approvalAmountCents},
                 annual_expected_expenditure_cents = #{annualExpectedExpenditureCents},

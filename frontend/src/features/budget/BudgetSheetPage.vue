@@ -11,11 +11,8 @@ import type { PasteValidationError, SheetClipboardColumn } from '@/components/bu
 import type { SheetConflictDetail } from '@/stores/sheetDraft'
 import { useAuthStore } from '@/stores/auth'
 import { formatYuanAmount } from '@/utils/money'
-import BudgetContractPicker from './BudgetContractPicker.vue'
-import BudgetProjectCreateDialog from './BudgetProjectCreateDialog.vue'
-import PaymentAllocationDrawer from '@/features/payment-allocation/PaymentAllocationDrawer.vue'
-import type { PaymentAllocationContext } from '@/features/payment-allocation/usePaymentAllocationDrawer'
-import { budgetDetailColumnDefs } from './budgetColumns'
+import BudgetContractSelectDialog from './BudgetContractSelectDialog.vue'
+import { budgetDetailColumnDefs, BUSINESS_GROUP_NAMES, enumOptions, IT_CATEGORY_LABELS, PAYMENT_STATUS_LABELS, STOCK_STATUS_LABELS } from './budgetColumns'
 import { buildBudgetDetailGridRows, listBudgetCategoryBranches, normalizeBudgetProjectCategories, type BudgetCategoryBranch, type BudgetDetailGridRow } from './budgetRows'
 import { ApiProblemError, fetchBudgetDetailServerRows, saveBudgetDetailProjects, type BudgetWarning } from './budgetApi'
 import { budgetDetailEditableFields, budgetProjectEditableFields, useBudgetDetailDraft } from './useBudgetDetailDraft'
@@ -37,9 +34,7 @@ const warnings = ref<BudgetWarning[]>([])
 const pasteErrors = ref<PasteValidationError[]>([])
 const categories = ref<BudgetCategoryBranch[]>([])
 const contractOptionCache = ref<ContractOption[]>([])
-const createBranch = ref<BudgetCategoryBranch | null>(null)
-const contractPickerProjectId = ref<string | null>(null)
-const allocationContext = ref<PaymentAllocationContext | null>(null)
+const contractDialog = ref<{ projectId: string; detailId: string | null; current: { contractNumber: string; name: string } | null } | null>(null)
 const sourceLocationMessage = ref('')
 const sourceReturnTarget = ref(readIncidentReturnTarget())
 const draft = useBudgetDetailDraft()
@@ -50,8 +45,6 @@ let unregisterUnsavedChangesGuard: (() => void) | null = null
 const canView = computed(() => auth.currentUser?.permissions.includes('BUDGET_VIEW') ?? false)
 const canEdit = computed(() => auth.currentUser?.permissions.includes('BUDGET_EDIT') ?? false)
 const canManageYears = computed(() => auth.currentUser?.permissions.includes('YEAR_MANAGE') ?? false)
-const canViewAllocation = computed(() => canView.value && (auth.currentUser?.permissions.includes('CONTRACT_VIEW') ?? false))
-const canEditAllocation = computed(() => canEdit.value)
 const selectedYearStatus = computed(() => years.value.find((item) => item.year === selectedYear.value)?.status)
 const sheetEditable = computed(() => sheetReady.value && canEdit.value && grantState.value === 'active' && selectedYearStatus.value === 'OPEN')
 const interactiveEditable = computed(() => sheetEditable.value && !saving.value)
@@ -67,7 +60,6 @@ const categoryCounts = computed(() => ({
 }))
 const createScopes = computed(() => ownershipChoices(auth.currentUser?.dataScope))
 const needsCreateScope = computed(() => auth.currentUser?.dataScope.kind !== 'ALL')
-const createIsCapital = computed(() => isCapitalCategory(createBranch.value))
 const contractOptions = computed<ContractOption[]>(() => {
   const options = new Map(contractOptionCache.value.map((option) => [option.id, option]))
   for (const project of draft.projects.value) for (const detail of project.contractDetails) {
@@ -78,50 +70,74 @@ const contractOptions = computed<ContractOption[]>(() => {
   return [...options.values()]
 })
 
-function openProjectDialog(row: BudgetDetailGridRow): void {
+function addProjectRow(row: BudgetDetailGridRow): void {
   if (!interactiveEditable.value || !hasActiveGrant()) return
   const branch = categories.value.find((item) => item.primary.code === row.primaryKey && (item.secondary?.code ?? '') === row.secondaryKey)
   if (!branch) return
-  if (needsCreateScope.value && !createScopes.value.length) {
+  const ownership = createScopes.value[0] ?? null
+  if (needsCreateScope.value && !ownership) {
     error.value = '当前账号没有可用于新建预算项目的数据归属。'
     return
   }
-  createBranch.value = branch
+  const id = draft.insertProject({ year: selectedYear.value, projectName: '',
+    primaryCategoryCode: branch.primary.code, secondaryCategoryCode: branch.secondary?.code ?? null,
+    ...(ownership ? { [ownership.field]: ownership.id } : {}) })
+  if (!id) { error.value = draft.changedProjectLimitError.value ?? '无法添加预算项目草稿。'; return }
+  saveConfirmed.value = false
+  void nextTick(() => sheet.value?.revealRow(`project:${id}`, 'projectName'))
 }
-function openContractPicker(projectId: string): void {
+function openContractDialog(projectId: string, mode: 'add' | 'rebind', detailId: string | null, current: { contractNumber: string; name: string } | null): void {
   if (!interactiveEditable.value || !hasActiveGrant()) return
   const project = draft.projects.value.find((item) => item.id === projectId)
-  if (project?.modelVersion === 'DETAIL') contractPickerProjectId.value = projectId
-}
-function openAllocation(row: BudgetDetailGridRow): void {
-  if (!canViewAllocation.value || !row.detailId) return
-  allocationContext.value = { side: 'target', budgetYear: selectedYear.value, detailId: row.detailId }
+  if (project?.modelVersion !== 'DETAIL') return
+  contractDialog.value = { projectId, detailId: mode === 'rebind' ? detailId : null, current: mode === 'rebind' ? current : null }
 }
 const gridColumns = computed(() => budgetDetailColumnDefs.map((column) => {
   const field = column.field ?? column.colId
   if (field === 'primaryCategoryCode' || field === 'secondaryCategoryCode') return {
     ...column,
     cellRendererParams: { ...(column.cellRendererParams as object ?? {}), canAddProject: () => interactiveEditable.value,
-      onAddProject: (row: BudgetDetailGridRow) => openProjectDialog(row) },
+      onAddProject: (row: BudgetDetailGridRow) => addProjectRow(row) },
   }
   if (field === 'contractNumber') return { ...column, cellRendererParams: {
-    canAddDetail: () => interactiveEditable.value, onAddDetail: (projectId: string) => openContractPicker(projectId),
+    canEdit: () => interactiveEditable.value,
+    onOpen: (row: BudgetDetailGridRow, mode: 'add' | 'rebind') => openContractDialog(
+      row.sourceId!, mode, row.detailId ?? null,
+      mode === 'rebind' ? { contractNumber: row.contractNumber ?? '', name: row.contractName ?? '' } : null),
   } }
-  if (field === 'allocationActions') return { ...column, cellRendererParams: {
-    canViewAllocation: () => canViewAllocation.value,
-    onOpenAllocation: openAllocation,
+  if (field === 'actions') return { ...column, cellRendererParams: {
+    canEdit: () => interactiveEditable.value,
+    onAddDetail: (projectId: string) => openContractDialog(projectId, 'add', null, null),
+    onDeleteDetail: deleteDetailRow,
+    onDeleteProject: deleteProjectRow,
   } }
   return column
 }))
+
+function deleteDetailRow(row: BudgetDetailGridRow): void {
+  if (!interactiveEditable.value || !hasActiveGrant() || !row.sourceId || !row.detailId) return
+  const project = draft.projects.value.find((item) => item.id === row.sourceId)
+  if (project?.modelVersion !== 'DETAIL') return
+  draft.retireDetail(row.sourceId, row.detailId)
+  saveConfirmed.value = false
+}
+function deleteProjectRow(row: BudgetDetailGridRow): void {
+  if (!interactiveEditable.value || !hasActiveGrant() || !row.sourceId) return
+  const project = draft.projects.value.find((item) => item.id === row.sourceId)
+  if (project?.modelVersion !== 'DETAIL') return
+  if (!draft.retireProject(row.sourceId)) return
+  saveConfirmed.value = false
+}
 
 const clipboardColumns: SheetClipboardColumn<BudgetDetailGridRow>[] = [
   { field: 'primaryCategoryCode', label: '项目一级分类', kind: 'dictionary', readOnly: true },
   { field: 'secondaryCategoryCode', label: '项目二级分类', kind: 'dictionary', readOnly: true, nullable: true },
   { field: 'projectName', label: '项目/事项名称', kind: 'text', projectScoped: true },
-  { field: 'itCategoryCode', label: 'IT 分类', kind: 'dictionary', nullable: true, projectScoped: true },
-  { field: 'businessGroupName', label: '组别', kind: 'text', nullable: true, projectScoped: true },
+  { field: 'businessGroupName', label: '组别', kind: 'text', nullable: true, projectScoped: true,
+    enumOptions: BUSINESS_GROUP_NAMES.map((name) => ({ value: name, label: name })) },
   { field: 'ownerName', label: '负责人', kind: 'text', nullable: true, projectScoped: true },
-  { field: 'stockStatusCode', label: '存量/新增', kind: 'text', nullable: true, projectScoped: true },
+  { field: 'stockStatusCode', label: '存量/新增', kind: 'dictionary', nullable: true, projectScoped: true,
+    dictionaryValues: Object.keys(STOCK_STATUS_LABELS), enumOptions: enumOptions(STOCK_STATUS_LABELS) },
   { field: 'previousYearExecutedCents', label: '上一年度已执行金额', kind: 'money', nullable: true, projectScoped: true },
   { field: 'projectAmountCents', label: '项目金额', kind: 'money', nullable: true, projectScoped: true },
   { field: 'approvalAmountCents', label: '立项金额', kind: 'money', nullable: true, projectScoped: true },
@@ -131,16 +147,16 @@ const clipboardColumns: SheetClipboardColumn<BudgetDetailGridRow>[] = [
   { field: 'quarterThreeTotalCents', label: '三季度', kind: 'money', nullable: true, projectScoped: true },
   { field: 'quarterFourTotalCents', label: '四季度', kind: 'money', nullable: true, projectScoped: true },
   { field: 'budgetAmountDescription', label: '预算金额说明', kind: 'text', nullable: true, projectScoped: true },
+  { field: 'itCategoryCode', label: 'IT 分类', kind: 'dictionary', nullable: true, projectScoped: true,
+    dictionaryValues: Object.keys(IT_CATEGORY_LABELS), enumOptions: enumOptions(IT_CATEGORY_LABELS) },
   { field: 'fixedAssetBudgetExcludingTaxCents', label: '固定资产预算金额（不含税）', kind: 'money', nullable: true, projectScoped: true },
   { field: 'fixedAssetBudgetDescription', label: '固定资产预算说明', kind: 'text', nullable: true, projectScoped: true },
   { field: 'fixedAssetExecutedCents', label: '固定资产执行金额', kind: 'money', nullable: true, projectScoped: true },
   { field: 'remarks', label: '备注', kind: 'text', nullable: true, projectScoped: true },
-  { field: 'projectStartDate', label: '项目开始时间', kind: 'date', nullable: true, projectScoped: true },
-  { field: 'expectedAcceptanceDate', label: '预计验收时间', kind: 'date', nullable: true, projectScoped: true },
   { field: 'contractNumber', label: '合同编号', kind: 'contract', readOnly: true },
   { field: 'contractName', label: '合同名称', kind: 'text', readOnly: true },
   { field: 'paymentStatusCode', label: '支付状态', kind: 'dictionary', dictionaryValues: ['PAID', 'ACCRUED'],
-    dictionaryLabels: { 已支付: 'PAID', 已计提: 'ACCRUED' }, isEditable: (row) => !!row.detailId },
+    dictionaryLabels: { 已支付: 'PAID', 已计提: 'ACCRUED' }, enumOptions: enumOptions(PAYMENT_STATUS_LABELS), isEditable: (row) => !!row.detailId },
   { field: 'paymentDate', label: '支付日期', kind: 'date', nullable: true, isEditable: (row) => !!row.detailId },
   { field: 'paymentAmountCents', label: '支付金额', kind: 'money', nullable: true, isEditable: (row) => !!row.detailId },
   { field: 'includedInAnnualBudgetCents', label: '纳入当年预算金额', kind: 'money', readOnly: true },
@@ -158,15 +174,19 @@ const businessErrors: Record<string, string> = {
   BUDGET_WRITE_OFF_RULE_PENDING: '核销金额超过本行支付金额的规则仍待业务确认，本次未保存。',
   BUDGET_DETAIL_HAS_ACTIVE_ALLOCATIONS: '该预算明细已有有效支付分摊。请先打开“支付分摊”停用有效分摊，再改绑合同、停用明细或切换支付状态。',
   IDEMPOTENCY_KEY_REUSED: '请求键已绑定其他保存内容，请重新保存。',
+  BUDGET_PRIMARY_CATEGORY_INVALID: '预算一级分类无效或不可用，请刷新后重试。',
+  BUDGET_CATEGORY_SECONDARY_REQUIRED: '该一级分类必须填写二级分类，请补全后保存。',
+  BUDGET_DETAIL_PAYMENT_STATUS_INVALID: '支付状态只能选择“已支付”或“已计提”，请修正后保存。',
+  BUDGET_AMOUNT_OUT_OF_RANGE: '支付金额超出可保存范围，请检查金额后重试。',
+  BUDGET_PROJECT_NOT_FOUND: '预算项目已不存在或已被他人修改，请刷新后重试。',
+  DUPLICATE_BUDGET_PROJECT_IN_BATCH: '一次保存中出现了重复的预算项目，请刷新页面后重试。',
+  DUPLICATE_BUDGET_CONTRACT_DETAIL: '一次保存中出现了重复的合同明细，请刷新页面后重试。',
+  BATCH_MUTATION_LIMIT_EXCEEDED: '一次保存的数据量超出限制，请减少改动后分批保存。',
 }
 
-function isCapitalCategory(branch: BudgetCategoryBranch | null): boolean {
-  return !!branch && (/资本/.test(branch.expense.labelRaw) || /^\s*[4-7](?:[.、\s]|$)/.test(branch.primary.labelRaw)
-    || /(?:^|_)[4-7](?:_|$)/.test(branch.primary.code))
-}
-function hasUnsavedChanges(): boolean { return draft.isDirty.value || pendingEdit.value || !!createBranch.value || !!contractPickerProjectId.value }
+function hasUnsavedChanges(): boolean { return draft.isDirty.value || pendingEdit.value || !!contractDialog.value }
 function discardDraft(): void {
-  sheet.value?.discardPendingEdit(); createBranch.value = null; contractPickerProjectId.value = null
+  sheet.value?.discardPendingEdit(); contractDialog.value = null
   draft.discard(); pasteErrors.value = []; error.value = ''
 }
 async function loadYears(): Promise<void> {
@@ -177,7 +197,7 @@ async function loadYears(): Promise<void> {
 }
 function clearSheetForLoad(): void {
   sheetReady.value = false; draft.setBaseline([]); categories.value = []; contractOptionCache.value = []
-  createBranch.value = null; contractPickerProjectId.value = null; saveConfirmed.value = false; warnings.value = []; pasteErrors.value = []
+  contractDialog.value = null; saveConfirmed.value = false; warnings.value = []; pasteErrors.value = []
 }
 function isCurrentLoad(sequence: number, year: number, controller: AbortController): boolean {
   return loadSequence === sequence && selectedYear.value === year && activeLoad === controller && !controller.signal.aborted
@@ -238,29 +258,19 @@ function applyUpdates(updates: Array<{ rowId: string; field: string; value: unkn
   else if (result.retryInvalidated) error.value = '上一次保存结果未知；草稿已变更，旧的重试键已作废，请重新保存。'
   if (result.applied) { pasteErrors.value = []; saveConfirmed.value = false }
 }
-function createProject(value: { projectName: string; businessGroupName: string | null; ownerName: string | null;
-  ownershipKey: string; projectStartDate: string | null; expectedAcceptanceDate: string | null }): void {
-  const branch = createBranch.value
-  if (!branch || !interactiveEditable.value || !hasActiveGrant()) return
-  const ownership = createScopes.value.find((item) => item.key === value.ownershipKey)
-  if (needsCreateScope.value && !ownership) return
-  const id = draft.insertProject({ year: selectedYear.value, projectName: value.projectName,
-    primaryCategoryCode: branch.primary.code, secondaryCategoryCode: branch.secondary?.code ?? null,
-    businessGroupName: value.businessGroupName, ownerName: value.ownerName,
-    projectStartDate: value.projectStartDate, expectedAcceptanceDate: value.expectedAcceptanceDate,
-    ...(ownership ? { [ownership.field]: ownership.id } : {}) })
-  if (!id) { error.value = draft.changedProjectLimitError.value ?? '无法添加预算项目草稿。'; return }
-  createBranch.value = null; saveConfirmed.value = false
-  void nextTick(() => sheet.value?.revealRow(`project:${id}`, 'projectName'))
-}
-function selectContract(option: ContractOption): void {
-  const projectId = contractPickerProjectId.value
-  if (!projectId || !interactiveEditable.value || !hasActiveGrant()) return
-  const detailId = draft.insertDetail(projectId, option)
-  if (!detailId) { error.value = draft.changedProjectLimitError.value ?? '无法添加合同明细草稿。'; return }
+function confirmContract(option: ContractOption): void {
+  const target = contractDialog.value
+  if (!target || !interactiveEditable.value || !hasActiveGrant()) return
   if (!contractOptionCache.value.some((item) => item.id === option.id)) contractOptionCache.value = [...contractOptionCache.value, option]
-  contractPickerProjectId.value = null; saveConfirmed.value = false
-  void nextTick(() => sheet.value?.revealRow(detailId, 'paymentStatusCode'))
+  if (target.detailId) {
+    if (!draft.rebindDetail(target.projectId, target.detailId, option)) { error.value = '无法改绑该合同明细，请重试。'; return }
+    contractDialog.value = null; saveConfirmed.value = false
+    return
+  }
+  const detailId = draft.insertDetail(target.projectId, option)
+  if (!detailId) { error.value = draft.changedProjectLimitError.value ?? '无法添加合同明细草稿。'; return }
+  contractDialog.value = null; saveConfirmed.value = false
+  void nextTick(() => sheet.value?.revealRow(`${target.projectId}:detail:${detailId}`, 'paymentStatusCode'))
 }
 
 const detailConflictFields = [['支付状态', 'paymentStatusCode', false], ['支付日期', 'paymentDate', false],
@@ -310,7 +320,9 @@ async function save(): Promise<void> {
       else if (reason.status >= 500) { error.value = '暂时无法确认保存结果，草稿已保留，可使用相同内容重试。'; draft.finishSave('unknown') }
       else {
         if (reason.problem.code === 'FISCAL_YEAR_NOT_WRITABLE') years.value = years.value.map((year) => year.year === selectedYear.value ? { ...year, status: 'CLOSED' } : year)
-        error.value = businessErrors[reason.problem.code ?? ''] ?? reason.message; draft.finishSave('rejected')
+        error.value = businessErrors[reason.problem.code ?? '']
+          ?? `保存被业务规则拒绝（${reason.problem.code ?? '未知原因'}），数据未写入。`
+        draft.finishSave('rejected')
       }
     } else { error.value = reason instanceof Error ? reason.message : '保存连接中断，可重试保存。'; draft.finishSave('unknown') }
   } finally { saving.value = false }
@@ -367,16 +379,9 @@ onBeforeUnmount(() => { activeLoad?.abort(); unregisterUnsavedChangesGuard?.() }
       <p v-for="project in draft.projects.value" :key="project.id">{{ project.projectName }}本年度预计支出 {{ formatYuanAmount(project.annualExpectedExpenditureCents) }} 元；
         <span v-for="detail in project.contractDetails.filter((item) => item.active)" :key="detail.id">{{ detail.contractNumber || '已关联合同' }}纳入当年预算金额 {{ formatYuanAmount(detail.includedInAnnualBudgetCents) }} 元。</span></p>
     </section>
-    <BudgetProjectCreateDialog v-if="createBranch" :expense-label="createBranch.expense.labelRaw" :primary-label="createBranch.primary.labelRaw"
-      :secondary-label="createBranch.secondary?.labelRaw ?? null" :capital="createIsCapital" :editable="interactiveEditable"
-      :renew="grantState === 'expired'" :ownership-options="createScopes" :ownership-required="needsCreateScope"
-      @close="createBranch = null" @request-edit="emit('requestEdit')" @create="createProject" />
-    <BudgetContractPicker v-if="contractPickerProjectId" :editable="interactiveEditable" :budget-year="selectedYear"
-      @close="contractPickerProjectId = null" @select="selectContract" />
-    <PaymentAllocationDrawer v-if="allocationContext" :context="allocationContext"
-      :can-edit="canEditAllocation" :has-active-grant="hasActiveGrant"
-      @close="allocationContext = null" @request-edit="emit('requestEdit')"
-      @saved="warnings = []" />
+    <BudgetContractSelectDialog v-if="contractDialog" :mode="contractDialog.detailId ? 'rebind' : 'add'"
+      :editable="interactiveEditable" :renew="grantState === 'expired'" :current="contractDialog.current"
+      @close="contractDialog = null" @request-edit="emit('requestEdit')" @confirm="confirmContract" />
   </section>
 </template>
 

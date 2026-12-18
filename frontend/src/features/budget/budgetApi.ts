@@ -245,8 +245,6 @@ export function toBudgetDetailProjectUpsert(
     secondaryCategoryCode: project.secondaryCategoryCode ?? null,
     itCategoryCode: project.itCategoryCode ?? null,
     stockStatusCode: project.stockStatusCode ?? null,
-    projectStartDate: project.projectStartDate ?? null,
-    expectedAcceptanceDate: project.expectedAcceptanceDate ?? null,
     previousYearExecutedCents: project.previousYearExecutedCents ?? null,
     projectAmountCents: project.projectAmountCents ?? null,
     approvalAmountCents: project.approvalAmountCents ?? null,

@@ -2177,8 +2177,6 @@ components:
         secondaryCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
         itCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
         stockStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        projectStartDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
-        expectedAcceptanceDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
         previousYearExecutedCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
         projectAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
         approvalAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}

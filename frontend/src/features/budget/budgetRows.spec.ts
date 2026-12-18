@@ -96,18 +96,22 @@ describe('buildBudgetDetailGridRows', () => {
     }
   })
 
-  it('真实项目保留已录入的零值和正常金额', () => {
+  it('本年度预计支出按四季度之和实时计算，并保留已录入的零值金额', () => {
     const rows = buildBudgetDetailGridRows(branches, [project({
       projectAmountCents: '0',
-      annualExpectedExpenditureCents: '43000000',
-      quarterOneTotalCents: '0',
+      annualExpectedExpenditureCents: '99999999',
+      quarterOneTotalCents: '13000000',
+      quarterTwoTotalCents: '12000000',
+      quarterThreeTotalCents: '11000000',
+      quarterFourTotalCents: '7000000',
     })])
 
     expect(rows[0]).toMatchObject({
       sourceId: 'project-1',
       projectAmountCents: '0',
+      // 服务器旧值 99999999 被本地公式（四季度之和 43000000）覆盖展示
       annualExpectedExpenditureCents: '43000000',
-      quarterOneTotalCents: '0',
+      quarterOneTotalCents: '13000000',
     })
   })
 

@@ -20,8 +20,6 @@ class SubmittedEditableCellCounterTest {
                     "secondaryCategoryCode": "CAT_4_1_DEVELOPMENT_TESTING_EXISTING",
                     "itCategoryCode": "IT_GOVERNANCE",
                     "stockStatusCode": "STOCK_EXISTING",
-                    "projectStartDate": "2026-01-01",
-                    "expectedAcceptanceDate": "2026-12-31",
                     "previousYearExecutedCents": "1",
                     "projectAmountCents": "2",
                     "approvalAmountCents": "3",
@@ -63,6 +61,6 @@ class SubmittedEditableCellCounterTest {
                 SubmittedEditableCellCounter.budgetDetailProjects(request);
 
         assertEquals(1, count.rootCount());
-        assertEquals(33, count.editableCellCount());
+        assertEquals(31, count.editableCellCount());
     }
 }

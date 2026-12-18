@@ -404,12 +404,10 @@ public class BudgetDetailApplicationService {
         values.put("secondaryCategoryCode", command.secondaryCategoryCode());
         values.put("itCategoryCode", command.itCategoryCode());
         values.put("stockStatusCode", command.stockStatusCode());
-        values.put("projectStartDate", command.projectStartDate());
-        values.put("expectedAcceptanceDate", command.expectedAcceptanceDate());
         values.put("previousYearExecutedCents", money(command.previousYearExecutedCents()));
         values.put("projectAmountCents", money(command.projectAmountCents()));
         values.put("approvalAmountCents", money(command.approvalAmountCents()));
-        values.put("annualExpectedExpenditureCents", formula.annualExpectedExpenditureCents().value());
+        values.put("annualExpectedExpenditureCents", quarterSumCents(command).value());
         values.put("quarterOneTotalCents", moneyOrZero(command.quarterOneTotalCents()));
         values.put("quarterTwoTotalCents", moneyOrZero(command.quarterTwoTotalCents()));
         values.put("quarterThreeTotalCents", moneyOrZero(command.quarterThreeTotalCents()));
@@ -427,6 +425,20 @@ public class BudgetDetailApplicationService {
         values.put("ownerName", command.ownerName());
         values.put("actorId", principal.userId().toString());
         return values;
+    }
+
+    /** 本年度预计支出 = 一季度 + 二季度 + 三季度 + 四季度。 */
+    private static MoneyCents quarterSumCents(BudgetDetailProjectCommand command) {
+        long sum = 0;
+        try {
+            for (MoneyCents value : List.of(command.quarterOneTotalCents(), command.quarterTwoTotalCents(),
+                    command.quarterThreeTotalCents(), command.quarterFourTotalCents())) {
+                sum = Math.addExact(sum, value == null ? 0 : value.value());
+            }
+        } catch (ArithmeticException exception) {
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "BUDGET_AMOUNT_OUT_OF_RANGE");
+        }
+        return MoneyCents.of(sum);
     }
 
     private Map<String, Object> detailValues(

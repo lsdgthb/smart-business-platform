@@ -1,10 +1,12 @@
-import type { ColDef, ICellRendererParams, SpanRowsParams, ValueFormatterParams } from 'ag-grid-community'
+import type { ColDef, SpanRowsParams, ValueFormatterParams } from 'ag-grid-community'
 
 import MoneyCellEditor from '@/components/business-sheet/MoneyCellEditor.vue'
+import DateRangeFilter from '@/components/business-sheet/DateRangeFilter.vue'
 import { formatYuanAmount } from '@/utils/money'
 import type { BudgetProject } from './budgetApi'
 import BudgetCategoryCell from './BudgetCategoryCell.vue'
 import BudgetContractCell from './BudgetContractCell.vue'
+import BudgetActionCell from './BudgetActionCell.vue'
 import type { BudgetGridRow } from './budgetRows'
 import type { BudgetDetailGridRow } from './budgetRows'
 
@@ -62,8 +64,6 @@ export const budgetColumnDefs: Column[] = [
   { colId: 'writeoffAmount', headerName: '核销金额' },
   { colId: 'writeoffDate', headerName: '核销时间' },
   { colId: 'budgetRemark', headerName: '预算执行备注', width: 160 },
-  { ...project, field: 'projectStartDate', headerName: '项目开始时间', width: 128 },
-  { ...project, field: 'expectedAcceptanceDate', headerName: '预计验收时间', width: 128 },
 ]
 
 type DetailColumn = ColDef<BudgetDetailGridRow>
@@ -72,7 +72,7 @@ function detailMoneyFormatter(params: ValueFormatterParams<BudgetDetailGridRow, 
   return params.value == null ? '' : formatYuanAmount(params.value)
 }
 
-const IT_CATEGORY_LABELS: Record<string, string> = {
+export const IT_CATEGORY_LABELS: Record<string, string> = {
   IT_XINCHUANG_REPLACEMENT: '信创替代建设',
   IT_INFRASTRUCTURE_OPERATIONS: '基础设施运维',
   IT_POSTAL_AND_MISCELLANEOUS: '（邮电、公杂）',
@@ -81,8 +81,11 @@ const IT_CATEGORY_LABELS: Record<string, string> = {
   IT_GOVERNANCE: 'IT治理',
   IT_DATA_CAPABILITY_BUILDING: '数据能力建设',
 }
-const STOCK_STATUS_LABELS: Record<string, string> = { STOCK_EXISTING: '存量', STOCK_NEW: '新增' }
-const BUSINESS_GROUP_NAMES = ['数字租赁组', 'AI应用组', '数据组', '应用运维组', 'pmo组', '保障组']
+export const STOCK_STATUS_LABELS: Record<string, string> = { STOCK_EXISTING: '存量', STOCK_NEW: '新增' }
+export const BUSINESS_GROUP_NAMES = ['数字租赁组', 'AI应用组', '数据组', '应用运维组', 'pmo组', '保障组']
+export const PAYMENT_STATUS_LABELS: Record<string, string> = { PAID: '已支付', ACCRUED: '已计提' }
+export const enumOptions = (labels: Record<string, string>) =>
+  Object.entries(labels).map(([value, label]) => ({ value, label }))
 const dictionaryLabel = (labels: Record<string, string>) =>
   ({ value }: ValueFormatterParams<BudgetDetailGridRow, string | null | undefined>) => value ? labels[value] ?? '未识别选项' : ''
 
@@ -90,13 +93,6 @@ function centsComparator(left: string | null | undefined, right: string | null |
   const leftValue = BigInt(left || '0')
   const rightValue = BigInt(right || '0')
   return leftValue < rightValue ? -1 : leftValue > rightValue ? 1 : 0
-}
-
-function dateFilterComparator(filterDate: Date, value: string | null | undefined): number {
-  if (!value) return -1
-  const [year, month, day] = value.split('-').map(Number)
-  const cellDate = new Date(year, month - 1, day)
-  return cellDate < filterDate ? -1 : cellDate > filterDate ? 1 : 0
 }
 
 const detailProjectSpan = ({ nodeA, nodeB }: SpanRowsParams<BudgetDetailGridRow>) =>
@@ -147,26 +143,6 @@ const detailMoney = (field: keyof BudgetDetailGridRow, headerName: string, reado
   cellClass: readonly ? 'sheet-amount sheet-formula' : 'sheet-amount',
 })
 
-type AllocationActionParams = ICellRendererParams<BudgetDetailGridRow> & {
-  canViewAllocation?: () => boolean
-  onOpenAllocation?: (row: BudgetDetailGridRow) => void
-}
-
-function allocationActionRenderer(params: AllocationActionParams): HTMLElement {
-  const wrap = document.createElement('div')
-  if (!params.data?.detailId || !params.canViewAllocation?.()) return wrap
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.className = 'platform-button'
-  button.textContent = params.data.paymentStatusCode === 'PAID' ? '支付分摊' : '查看不可分摊说明'
-  button.addEventListener('click', (event) => {
-    event.stopPropagation()
-    params.onOpenAllocation?.(params.data!)
-  })
-  wrap.append(button)
-  return wrap
-}
-
 /** V21/DETAIL sheet. Formula and reference fields are intentionally not writable columns. */
 export const budgetDetailColumnDefs: DetailColumn[] = [
   {
@@ -196,11 +172,6 @@ export const budgetDetailColumnDefs: DetailColumn[] = [
     cellClass: 'sheet-group sheet-project',
   },
   {
-    ...editableProject, field: 'itCategoryCode', headerName: 'IT 分类', width: 145,
-    cellEditor: 'agSelectCellEditor', cellEditorParams: { values: Object.keys(IT_CATEGORY_LABELS) },
-    valueFormatter: dictionaryLabel(IT_CATEGORY_LABELS),
-  },
-  {
     ...editableProject, field: 'businessGroupName', headerName: '组别', width: 118,
     cellEditor: 'agSelectCellEditor', cellEditorParams: { values: BUSINESS_GROUP_NAMES },
   },
@@ -219,22 +190,17 @@ export const budgetDetailColumnDefs: DetailColumn[] = [
   projectMoney('quarterThreeTotalCents', '三季度', 105),
   projectMoney('quarterFourTotalCents', '四季度', 105),
   { ...editableProject, field: 'budgetAmountDescription', headerName: '预算金额说明', width: 145 },
+  {
+    ...editableProject, field: 'itCategoryCode', headerName: 'IT 分类', width: 145,
+    cellEditor: 'agSelectCellEditor', cellEditorParams: { values: Object.keys(IT_CATEGORY_LABELS) },
+    valueFormatter: dictionaryLabel(IT_CATEGORY_LABELS),
+  },
   projectMoney('fixedAssetBudgetExcludingTaxCents', '固定资产预算金额（不含税）', 165),
   { ...editableProject, field: 'fixedAssetBudgetDescription', headerName: '固定资产预算说明', width: 150 },
   projectMoney('fixedAssetExecutedCents', '固定资产执行金额', 145),
   { ...editableProject, field: 'remarks', headerName: '备注', width: 135 },
-  {
-    ...editableProject, field: 'projectStartDate', headerName: '项目开始时间', width: 128,
-    filter: 'agDateColumnFilter', filterParams: { comparator: dateFilterComparator }, sortable: true,
-  },
-  {
-    ...editableProject, field: 'expectedAcceptanceDate', headerName: '预计验收时间', width: 128,
-    filter: 'agDateColumnFilter', filterParams: { comparator: dateFilterComparator }, sortable: true,
-  },
-  { field: 'contractNumber', headerName: '合同编号', width: 165, editable: false, filter: 'agTextColumnFilter', cellRenderer: BudgetContractCell },
+  { field: 'contractNumber', headerName: '合同编号', width: 170, editable: false, filter: 'agTextColumnFilter', cellRenderer: BudgetContractCell },
   { field: 'contractName', headerName: '合同名称', width: 180, editable: false, filter: 'agTextColumnFilter' },
-  { colId: 'allocationActions', headerName: '支付分摊', width: 135, editable: false, sortable: false,
-    cellRenderer: allocationActionRenderer },
   {
     field: 'paymentStatusCode', headerName: '支付状态', width: 105, editable: detailEditable,
     filter: 'agTextColumnFilter',
@@ -242,14 +208,15 @@ export const budgetDetailColumnDefs: DetailColumn[] = [
   },
   {
     field: 'paymentDate', headerName: '支付日期', width: 120, editable: detailEditable, sortable: true,
-    filter: 'agDateColumnFilter', filterParams: { comparator: dateFilterComparator },
+    filter: DateRangeFilter,
   },
   detailMoney('paymentAmountCents', '支付金额'),
-  detailMoney('includedInAnnualBudgetCents', '纳入当年预算金额', true, 145),
   detailMoney('writeOffAmountCents', '核销金额'),
   {
     field: 'writeOffDate', headerName: '核销时间', width: 120, editable: detailEditable, sortable: true,
-    filter: 'agDateColumnFilter', filterParams: { comparator: dateFilterComparator },
+    filter: DateRangeFilter,
   },
+  detailMoney('includedInAnnualBudgetCents', '纳入当年预算金额', true, 145),
   { field: 'executionRemarks', headerName: '预算执行备注', width: 170, editable: detailEditable, filter: 'agTextColumnFilter' },
+  { colId: 'actions', headerName: '操作', width: 110, editable: false, sortable: false, filter: false, cellRenderer: BudgetActionCell },
 ]

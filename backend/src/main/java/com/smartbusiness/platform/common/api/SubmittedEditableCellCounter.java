@@ -30,7 +30,7 @@ public final class SubmittedEditableCellCounter {
             "monthCode", "contractId", "plannedAmountCents", "active");
     private static final Set<String> BUDGET_DETAIL_PROJECT_PROPERTIES = Set.of(
             "modelVersion", "projectName", "primaryCategoryCode", "secondaryCategoryCode", "itCategoryCode",
-            "stockStatusCode", "projectStartDate", "expectedAcceptanceDate", "previousYearExecutedCents",
+            "stockStatusCode", "previousYearExecutedCents",
             "projectAmountCents", "approvalAmountCents", "quarterOneTotalCents", "quarterTwoTotalCents",
             "quarterThreeTotalCents", "quarterFourTotalCents", "budgetAmountDescription",
             "fixedAssetBudgetExcludingTaxCents", "fixedAssetBudgetDescription", "fixedAssetExecutedCents",

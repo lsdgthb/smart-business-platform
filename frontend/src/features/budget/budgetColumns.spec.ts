@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
+import DateRangeFilter from '@/components/business-sheet/DateRangeFilter.vue'
 import { budgetDetailColumnDefs } from './budgetColumns'
 
 describe('budgetDetailColumnDefs', () => {
-  it('按 V21 顺序展示逐合同尾列，并保护公式、分类和合同引用', () => {
+  it('按 V21 顺序展示逐合同尾列，纳入公式排在核销时间之后，并保护公式、分类和合同引用', () => {
     const columns = budgetDetailColumnDefs
     const fields = columns.map((column) => column.field ?? column.colId)
 
-    expect(fields.slice(-7)).toEqual([
-      'paymentStatusCode', 'paymentDate', 'paymentAmountCents', 'includedInAnnualBudgetCents',
-      'writeOffAmountCents', 'writeOffDate', 'executionRemarks',
+    expect(fields.slice(-8)).toEqual([
+      'paymentStatusCode', 'paymentDate', 'paymentAmountCents', 'writeOffAmountCents',
+      'writeOffDate', 'includedInAnnualBudgetCents', 'executionRemarks', 'actions',
     ])
+    expect(columns.at(-1)).toMatchObject({ colId: 'actions', headerName: '操作', editable: false })
     for (const field of [
       'expenseCategoryCode', 'primaryCategoryCode', 'secondaryCategoryCode',
       'annualExpectedExpenditureCents', 'contractNumber', 'contractName', 'includedInAnnualBudgetCents',
@@ -28,15 +30,17 @@ describe('budgetDetailColumnDefs', () => {
     expect(projectAmount?.spanRows).toEqual(expect.any(Function))
     expect(paymentAmount).toMatchObject({ editable: expect.any(Function), sortable: true })
     expect(paymentAmount?.spanRows).toBeUndefined()
-    expect(columns.find((column) => column.field === 'paymentDate')).toMatchObject({ filter: 'agDateColumnFilter' })
+    expect(columns.find((column) => column.field === 'paymentDate')).toMatchObject({ filter: DateRangeFilter })
   })
 
-  it('按 PRD 展示中文 IT 分类、组别、负责人和存量状态，不暴露技术代码', () => {
+  it('按原型列序展示组别、负责人、存量状态，IT 分类位于预算金额说明之后', () => {
     const columns = budgetDetailColumnDefs
     const fields = columns.map((column) => column.field ?? column.colId)
-    expect(fields.slice(5, 9)).toEqual([
-      'itCategoryCode', 'businessGroupName', 'ownerName', 'stockStatusCode',
+    expect(fields.slice(5, 8)).toEqual([
+      'businessGroupName', 'ownerName', 'stockStatusCode',
     ])
+    // IT 分类在预算金额说明之后、固定资产预算金额之前
+    expect(fields[fields.indexOf('budgetAmountDescription') + 1]).toBe('itCategoryCode')
 
     const itCategory = columns.find((column) => column.field === 'itCategoryCode')!
     const stockStatus = columns.find((column) => column.field === 'stockStatusCode')!
@@ -57,11 +61,9 @@ describe('budgetDetailColumnDefs', () => {
     expect(paymentComparator('99', '100')).toBe(-1)
 
     const paymentDate = columns.find((column) => column.field === 'paymentDate')!
-    const dateComparator = (paymentDate.filterParams as { comparator: (filterDate: Date, value: string) => number }).comparator
-    const filterDate = new Date(2026, 4, 15)
-    expect(dateComparator(filterDate, '2026-05-14')).toBe(-1)
-    expect(dateComparator(filterDate, '2026-05-15')).toBe(0)
-    expect(dateComparator(filterDate, '2026-05-16')).toBe(1)
+    const writeOffDate = columns.find((column) => column.field === 'writeOffDate')!
+    expect(paymentDate.filter).toBe(DateRangeFilter)
+    expect(writeOffDate.filter).toBe(DateRangeFilter)
 
     expect(columns.find((column) => column.field === 'contractNumber')?.filter).toBe('agTextColumnFilter')
     expect(columns.find((column) => column.field === 'contractName')?.filter).toBe('agTextColumnFilter')

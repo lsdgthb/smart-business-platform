@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AllCommunityModule, ModuleRegistry, type CellDoubleClickedEvent, type CellKeyDownEvent, type ColDef, type ColGroupDef, type GridApi, type ModelUpdatedEvent, type PostSortRowsParams } from 'ag-grid-community'
+import { AllCommunityModule, ModuleRegistry, type CellClickedEvent, type CellDoubleClickedEvent, type CellKeyDownEvent, type ColDef, type ColGroupDef, type GridApi, type ModelUpdatedEvent, type PostSortRowsParams } from 'ag-grid-community'
 import { AgGridVue } from 'ag-grid-vue3'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
@@ -78,7 +78,7 @@ const displayCount = ref(0)
 const gridApi = shallowRef<GridApi<GridRow>>()
 const gridHost = ref<HTMLElement>()
 let stopAccessibilityObserver: (() => void) | undefined
-const editorInput = ref<HTMLInputElement>()
+const editorInput = ref<HTMLInputElement | HTMLSelectElement>()
 const mergedEditor = shallowRef<{
   row: GridRow
   column: SheetClipboardColumn<GridRow>
@@ -126,6 +126,10 @@ const gridEditable = computed(() => props.editable && !isMobile.value)
 function canAcceptEdit(): boolean {
   return gridEditable.value && props.hasActiveGrant()
 }
+// A calendar picker is safe to open only when an edit commit will actually be accepted;
+// otherwise the browser date dropdown would flash and be discarded the moment it loses focus.
+const dateKindInput = computed(() =>
+  !!mergedEditor.value && !mergedEditor.value.column.enumOptions && mergedEditor.value.column.kind === 'date' && props.hasActiveGrant())
 const defaultColumn: ColDef = {
   width: 120,
   minWidth: 50,
@@ -294,25 +298,27 @@ function resumeAfterClearingFilters(): void {
   void restoreMergedEditor()
 }
 
-function openMergedEditor(event: CellDoubleClickedEvent<GridRow> | CellKeyDownEvent<GridRow>): void {
+function openMergedEditor(event: CellDoubleClickedEvent<GridRow> | CellKeyDownEvent<GridRow> | CellClickedEvent<GridRow>): void {
   if (!event.data || !canAcceptEdit() || editorPaused.value || event.data.rowEditable === false || event.data.sourceId === null) return
   if (event.type === 'cellKeyDown' && (!(event.event instanceof KeyboardEvent) || event.event.key !== 'F2')) return
-  const original = props.columnDefs.find((column): column is ColDef => 'field' in column && column.field === event.colDef.field)
   const column = gridClipboardColumns.value.find((item) => item.field === event.colDef.field)
   const target = event.event?.target
   const anchor = target instanceof HTMLElement ? target.closest<HTMLElement>('.ag-cell') : null
-  const fieldEditable = typeof original?.editable === 'function'
-    ? original.editable({ data: event.data } as never)
-    : original?.editable === true
-  if (!fieldEditable || !column || column.readOnly || !anchor) return
+  if (!column || column.readOnly || !anchor) return
+  // Commit an in-progress text edit before switching cells so a click elsewhere never drops it.
+  if (mergedEditor.value && hasPendingEdit()) closeMergedEditor(true)
+  const fieldEditable = typeof column.isEditable === 'function' ? column.isEditable(event.data, 0) : true
+  if (!fieldEditable) return
   event.event?.preventDefault()
   const value = event.data[column.field]
-  const text = value == null ? '' : column.kind === 'money' ? formatCents(BigInt(String(value)), 'yuan') : String(value)
+  const text = value == null ? ''
+    : column.enumOptions ? String(value)
+    : column.kind === 'money' ? formatCents(BigInt(String(value)), 'yuan') : String(value)
   editorText.value = text
   mergedEditor.value = { row: event.data, column, text, ...mergedEditorPosition(anchor) }
   void nextTick(() => {
     editorInput.value?.focus({ preventScroll: true })
-    editorInput.value?.select()
+    if (editorInput.value instanceof HTMLInputElement) editorInput.value.select()
   })
 }
 
@@ -390,6 +396,7 @@ function onGridPaste(event: ClipboardEvent): void {
         @grid-ready="gridApi = $event.api"
         @model-updated="refreshDisplay"
         @cell-edit-request="onCellEditRequest"
+        @cell-clicked="openMergedEditor"
         @cell-double-clicked="activateCell"
         @cell-key-down="activateCell"
         @body-scroll="commitOnBodyScroll"
@@ -407,9 +414,19 @@ function onGridPaste(event: ClipboardEvent): void {
         :style="{ top: mergedEditor.top + 'px', left: mergedEditor.left + 'px', width: mergedEditor.width + 'px' }"
         @submit.prevent="closeMergedEditor(true, true)" @keydown.esc.stop.prevent="closeMergedEditor(false, true)"
       >
-        <input ref="editorInput" v-model="editorText" :aria-label="mergedEditor.column.label"
+        <select v-if="mergedEditor.column.enumOptions" ref="editorInput" v-model="editorText"
+          :aria-label="mergedEditor.column.label" data-testid="merged-cell-select"
+          @change="closeMergedEditor(true, true)" @blur="closeMergedEditor(true)">
+          <option v-if="mergedEditor.column.nullable" value="">（空）</option>
+          <option v-for="item in mergedEditor.column.enumOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
+        </select>
+        <input v-else-if="dateKindInput" ref="editorInput" v-model="editorText" type="date"
+          :aria-label="mergedEditor.column.label" data-testid="merged-cell-date"
+          @change="closeMergedEditor(true, true)" @blur="closeMergedEditor(true)"
+        />
+        <input v-else ref="editorInput" v-model="editorText" :aria-label="mergedEditor.column.label"
           :inputmode="mergedEditor.column.kind === 'money' ? 'decimal' : undefined"
-          @blur="closeMergedEditor(true)"
+          @change="closeMergedEditor(true, true)" @blur="closeMergedEditor(true)"
         />
       </form>
     </Teleport>
@@ -440,7 +457,7 @@ function onGridPaste(event: ClipboardEvent): void {
 .business-grid :deep(.sheet-amount) { text-align: right; font-variant-numeric: tabular-nums; }
 .business-grid :deep(.sheet-formula) { color: #244f91; background: #f3f7ff; font-weight: 700; }
 .merged-cell-editor { position: fixed; z-index: 15; padding: 1px; background: #fff; }
-.merged-cell-editor input { width: 100%; height: 34px; padding: 4px 7px; border: 1px solid var(--platform-blue); border-radius: 3px; outline-offset: -2px; }
+.merged-cell-editor input, .merged-cell-editor select { width: 100%; height: 34px; padding: 4px 7px; border: 1px solid var(--platform-blue); border-radius: 3px; outline-offset: -2px; font: inherit; background: #fff; }
 .pending-editor { display: flex; align-items: center; gap: 8px; padding: 0 12px 9px; color: var(--platform-muted); font-size: 12px; }
 @media (max-width: 720px) { .business-grid { height: max(380px, calc(100dvh - 425px)); } }
 </style>

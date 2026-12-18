@@ -11,6 +11,8 @@ export interface SheetClipboardColumn<T extends { id: string }> {
   dictionaryValues?: readonly string[]
   /** Exact display-label to code aliases accepted from pasted business text. */
   dictionaryLabels?: Readonly<Record<string, string>>
+  /** When present, the merged editor renders a dropdown instead of a free-text input. */
+  enumOptions?: readonly { label: string; value: string }[]
   /** Project-level cells are editable only once per vertically merged aggregate group. */
   projectScoped?: boolean
   isEditable?: (row: T, rowIndex: number) => boolean
@@ -85,8 +87,10 @@ function convertCell<T extends { id: string }>(
   if (value === '' && column.kind === 'text') return { value: '' }
 
   if (column.kind === 'money') {
+    // Tolerate thousands separators / stray spaces a manager may type or paste, e.g. "1,000.50".
+    const cleaned = value.replace(/[,，\s]/g, '')
     try {
-      return { value: parseToCents(value, 'yuan').toString() }
+      return { value: parseToCents(cleaned, 'yuan').toString() }
     } catch {
       return { error: pasteError('INVALID_MONEY', input, rowOffset, columnOffset, column.field, `${column.label}必须是非负、最多两位小数的金额。`) }
     }

@@ -388,8 +388,7 @@ public class ImportService {
         }
         return new BudgetDetailProjectCommand(source.id(), source.version(), modelVersion,
                 required(root, "projectName"), required(root, "primaryCategoryCode"), blank(root, "secondaryCategoryCode"),
-                blank(root, "itCategoryCode"), blank(root, "stockStatusCode"), date(root, "projectStartDate"),
-                date(root, "expectedAcceptanceDate"), money(root, "previousYearExecuted", MoneyUnit.YUAN),
+                blank(root, "itCategoryCode"), blank(root, "stockStatusCode"), money(root, "previousYearExecuted", MoneyUnit.YUAN),
                 money(root, "projectAmount", MoneyUnit.YUAN), money(root, "approvalAmount", MoneyUnit.YUAN),
                 money(root, "quarterOneTotal", MoneyUnit.YUAN), money(root, "quarterTwoTotal", MoneyUnit.YUAN),
                 money(root, "quarterThreeTotal", MoneyUnit.YUAN), money(root, "quarterFourTotal", MoneyUnit.YUAN),
@@ -671,7 +670,7 @@ public class ImportService {
             return 19L + 4L * budget.monthlyDetails().size();
         }
         if (command instanceof BudgetDetailProjectCommand budget) {
-            return 26L + 9L * budget.contractDetails().size();
+            return 24L + 9L * budget.contractDetails().size();
         }
         if (command instanceof ContractUpsertCommand contract) {
             // Frozen V2 has 27 editable root columns. V3 deliberately omits six legacy financial
