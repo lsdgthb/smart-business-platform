@@ -167,7 +167,7 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     await wrapper.get('[data-testid="sheet-save"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('请先打开“支付分摊”停用有效分摊')
+    expect(wrapper.get('[role="alert"]').text()).toContain('请联系平台管理员在“历史支付分摊”中撤回有效记录')
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('未保存')
     expect(wrapper.text()).not.toContain('The request violates a business rule')
   })
@@ -315,35 +315,19 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('没有修改')
   })
 
-  it('预算已支付明细打开分摊，已计提明细打开不可分摊说明，均不依赖编辑态', async () => {
+  it('预算填报表不展示支付分摊列和入口', async () => {
     const fetch = vi.fn()
     for (const item of initialResponses()) fetch.mockResolvedValueOnce(item)
     stubBudgetFetch(fetch)
     authorize(['BUDGET_VIEW', 'CONTRACT_VIEW'])
-    const allocationStub = {
-      name: 'PaymentAllocationDrawer',
-      props: ['context'],
-      template: '<div data-testid="payment-allocation-drawer">{{ context.side }}:{{ context.budgetYear }}:{{ context.detailId }}</div>',
-    }
     const wrapper = mount(BudgetSheetPage, {
-      global: { plugins: [pinia], stubs: { AgGridVue: gridStub, PaymentAllocationDrawer: allocationStub } },
+      global: { plugins: [pinia], stubs: { AgGridVue: gridStub } },
     })
     await flushPromises()
 
     const sheet = wrapper.findComponent(BusinessSheet)
-    const rows = sheet.props('rows') as unknown as BudgetDetailGridRow[]
-    const actionColumn = (sheet.props('columnDefs') as Array<{ colId?: string; cellRenderer?: (params: unknown) => HTMLElement; cellRendererParams?: object }>)
-      .find((column) => column.colId === 'allocationActions')!
-    const paidCell = actionColumn.cellRenderer!({ ...actionColumn.cellRendererParams, data: rows.find((row) => row.detailId === 'detail-1') })
-    const paidButton = paidCell.querySelector('button')!
-    expect(paidButton.textContent).toBe('支付分摊')
-    paidButton.click()
-    await flushPromises()
-    expect(wrapper.get('[data-testid="payment-allocation-drawer"]').text()).toBe('target:2026:detail-1')
-
-    wrapper.findComponent({ name: 'PaymentAllocationDrawer' }).vm.$emit('close')
-    await flushPromises()
-    const accruedCell = actionColumn.cellRenderer!({ ...actionColumn.cellRendererParams, data: rows.find((row) => row.detailId === 'detail-2') })
-    expect(accruedCell.querySelector('button')?.textContent).toBe('查看不可分摊说明')
+    const fields = (sheet.props('columnDefs') as Array<{ colId?: string; headerName?: string }>)
+    expect(fields.some((column) => column.colId === 'allocationActions' || column.headerName === '支付分摊')).toBe(false)
+    expect(wrapper.text()).not.toContain('支付分摊')
   })
 })

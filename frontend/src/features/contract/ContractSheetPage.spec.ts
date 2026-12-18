@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import BusinessSheet from '@/components/business-sheet/BusinessSheet.vue'
+import ContractEditDialog from './ContractEditDialog.vue'
 import ContractSheetPage from './ContractSheetPage.vue'
 import { contractColumnDefs, contractValueFilter } from './contractColumns'
 import { useAuthStore } from '@/stores/auth'
@@ -56,12 +57,32 @@ const gridStub = {
   template: '<div data-testid="grid-stub" tabindex="0" @dblclick="tryOpenEditor(\'counterparty\')" @keydown.f2="tryOpenEditor(\'counterparty\')" />',
 }
 
-function initialResponses(items: unknown[] = [contract]) {
+// `editFields` currently exposes ten year-scoped dictionary selectors. The legacy
+// accrual-status dictionary is not an editable root field and is therefore not preloaded.
+const contractDictionaryRequestCount = 10
+
+function initialResponses(items: unknown[] = [contract], historyResponses: Response[] = []) {
   return [
     response([{ year: 2026, status: 'OPEN', version: '0' }]),
     response({ token: 'csrf-value', headerName: 'X-XSRF-TOKEN' }),
     response({ items, page: { limit: 100, hasNext: false, nextCursor: null } }),
+    ...historyResponses,
+    ...Array.from({ length: contractDictionaryRequestCount }, () => response([])),
   ]
+}
+
+function renderActionCell(wrapper: ReturnType<typeof mount>, rowIndex: number): HTMLElement {
+  const sheet = wrapper.findComponent(BusinessSheet)
+  const rows = sheet.props('rows') as unknown as Array<Record<string, unknown>>
+  const actionColumn = (sheet.props('columnDefs') as Array<{
+    colId?: string
+    cellRenderer?: (params: unknown) => HTMLElement
+  }>).find((column) => column.colId === 'actions')!
+  return actionColumn.cellRenderer!({
+    data: rows[rowIndex],
+    node: { rowIndex },
+    api: { getDisplayedRowAtIndex: (index: number) => index < 0 ? undefined : { data: rows[index] } },
+  })
 }
 
 beforeEach(() => {
@@ -72,6 +93,221 @@ beforeEach(() => {
 })
 
 describe('ContractSheetPage', () => {
+  it('合同编辑人员在只读状态仍看见四个操作入口，点击后提示并发起编辑授权', async () => {
+    const fetch = vi.fn()
+    for (const item of initialResponses()) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+    useAuthStore().currentUser!.editGrantExpiresAt = null
+
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+
+    const addContract = wrapper.findAll('button').find((item) => item.text().includes('新增合同'))!
+    expect(addContract.exists()).toBe(true)
+    expect(addContract.attributes('disabled')).toBeUndefined()
+
+    const actionCell = renderActionCell(wrapper, 0)
+    expect([...actionCell.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      '＋新增支付条款', '删除合同', '删除本条款',
+    ])
+    expect(actionCell.querySelector('button')?.classList).toContain('is-add')
+
+    await addContract.trigger('click')
+    expect(wrapper.get('[role="alert"]').text()).toContain('请先开启编辑权限')
+    expect(wrapper.emitted('requestEdit')).toHaveLength(1)
+
+    actionCell.querySelector('button')!.click()
+    await flushPromises()
+    expect(wrapper.emitted('requestEdit')).toHaveLength(2)
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(1)
+  })
+
+  it('获得编辑授权后无需刷新即可从原操作入口新增支付条款', async () => {
+    const fetch = vi.fn()
+    for (const item of initialResponses()) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+    useAuthStore().currentUser!.editGrantExpiresAt = null
+
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+    const actionCell = renderActionCell(wrapper, 0)
+    const addClause = [...actionCell.querySelectorAll('button')].find((button) => button.textContent === '＋新增支付条款')!
+
+    addClause.click()
+    await flushPromises()
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(1)
+
+    useAuthStore().currentUser!.editGrantExpiresAt = new Date(Date.now() + 60_000).toISOString()
+    await flushPromises()
+    addClause.click()
+    await flushPromises()
+
+    const rows = wrapper.findComponent(BusinessSheet).props('rows') as Array<{ execution?: { id?: string; paymentStatus?: string } }>
+    expect(rows).toHaveLength(2)
+    expect(rows[0]?.execution?.id).not.toBe('line-1')
+    expect(rows[0]?.execution?.paymentStatus).toBe('UNPAID')
+  })
+
+  it('关账年度保留操作入口并给出只读原因，不产生删除草稿', async () => {
+    const fetch = vi.fn()
+    const responses = initialResponses()
+    responses[0] = response([{ year: 2026, status: 'CLOSED', version: '1' }])
+    for (const item of responses) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+    const actionCell = renderActionCell(wrapper, 0)
+    expect(actionCell.textContent).toContain('删除合同')
+
+    ;[...actionCell.querySelectorAll('button')].find((button) => button.textContent === '删除合同')!.click()
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('2026 年度已关闭')
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(1)
+    expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('没有修改')
+  })
+
+  it('超过五十条支付条款时操作列仍按首行三项、其余行一项展示并使用合同专用行高', async () => {
+    const executionLines = Array.from({ length: 51 }, (_, index) => ({
+      ...contract.executionLines[0], id: `line-${index + 1}`, sortOrder: index, paymentStatus: 'UNPAID' as const,
+    }))
+    const fetch = vi.fn()
+    for (const item of initialResponses([{ ...contract, executionLines }])) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+    const sheet = wrapper.findComponent(BusinessSheet)
+    expect(sheet.props('rows')).toHaveLength(51)
+    expect(sheet.props('rowHeight')).toBeGreaterThanOrEqual(64)
+    expect([...renderActionCell(wrapper, 0).querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      '＋新增支付条款', '删除合同', '删除本条款',
+    ])
+    expect([...renderActionCell(wrapper, 50).querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      '删除本条款',
+    ])
+  })
+
+  it('从顶部新增合同时插入整表首位并自动生成首条支付条款', async () => {
+    const fetch = vi.fn()
+    for (const item of initialResponses()) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+    await wrapper.findAll('button').find((item) => item.text().includes('新增合同'))!.trigger('click')
+    wrapper.findComponent(ContractEditDialog).vm.$emit('create', 2026, 'CN-2026-NEW', '新增合同', '', '首期验收后支付')
+    await flushPromises()
+
+    const rows = wrapper.findComponent(BusinessSheet).props('rows') as unknown as Array<{
+      contractNumber: string
+      execution?: { clause?: { text?: string }; paymentStatus?: string }
+    }>
+    expect(rows[0]).toMatchObject({
+      contractNumber: 'CN-2026-NEW',
+      execution: { clause: { text: '首期验收后支付' }, paymentStatus: 'UNPAID' },
+    })
+    expect(rows.filter((row) => row.contractNumber === 'CN-2026-NEW')).toHaveLength(1)
+  })
+
+  it('删除第二条支付条款按稳定 ID 生效，并保留第一条金额', async () => {
+    const executionLines = [
+      { ...contract.executionLines[0], id: 'line-1', sortOrder: 1, paymentStatus: 'UNPAID' as const, paymentAmountCents: '10001' },
+      { ...contract.executionLines[0], id: 'line-2', sortOrder: 2, paymentStatus: 'UNPAID' as const, paymentAmountCents: '2450025' },
+    ]
+    const fetch = vi.fn()
+    for (const item of initialResponses([{ ...contract, executionLines }])) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+    ;[...renderActionCell(wrapper, 1).querySelectorAll('button')].find((button) => button.textContent === '删除本条款')!.click()
+    await flushPromises()
+
+    const rows = wrapper.findComponent(BusinessSheet).props('rows') as Array<{ execution?: { id?: string; paymentAmountCents?: string } }>
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.execution).toMatchObject({ id: 'line-1', paymentAmountCents: '10001' })
+  })
+
+  it('最后一条支付条款和已支付条款均禁止删除', async () => {
+    const fetch = vi.fn()
+    for (const item of initialResponses([{ ...contract, executionLines: [
+      { ...contract.executionLines[0], id: 'paid-line', sortOrder: 1, paymentStatus: 'PAID' as const },
+      { ...contract.executionLines[0], id: 'unpaid-line', sortOrder: 2, paymentStatus: 'UNPAID' as const },
+    ] }])) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+    ;[...renderActionCell(wrapper, 0).querySelectorAll('button')].find((button) => button.textContent === '删除本条款')!.click()
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('已支付的条款无法删除')
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(2)
+
+    ;[...renderActionCell(wrapper, 1).querySelectorAll('button')].find((button) => button.textContent === '删除本条款')!.click()
+    await flushPromises()
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(1)
+    ;[...renderActionCell(wrapper, 0).querySelectorAll('button')].find((button) => button.textContent === '删除本条款')!.click()
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('至少保留一条支付条款')
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(1)
+  })
+
+  it('合同存在预算、历史分摊或异常引用时保持删除保护', async () => {
+    const fetch = vi.fn()
+    for (const item of initialResponses([{ ...contract, referenceCounts: {
+      budgetProjects: 1, paymentAllocations: 2, incidents: 1,
+    } }])) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+    ;[...renderActionCell(wrapper, 0).querySelectorAll('button')].find((button) => button.textContent === '删除合同')!.click()
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('预算明细（1）')
+    expect(wrapper.get('[role="alert"]').text()).toContain('支付分摊（2）')
+    expect(wrapper.get('[role="alert"]').text()).toContain('异常事项（1）')
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(1)
+  })
+
+  it('授权到期时保留操作入口和条款草稿，重新授权后无需刷新即可继续', async () => {
+    const fetch = vi.fn()
+    for (const item of initialResponses()) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+    ;[...renderActionCell(wrapper, 0).querySelectorAll('button')].find((button) => button.textContent === '＋新增支付条款')!.click()
+    await flushPromises()
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(2)
+
+    useAuthStore().currentUser!.editGrantExpiresAt = new Date(Date.now() - 1_000).toISOString()
+    await flushPromises()
+    const newClauseActions = renderActionCell(wrapper, 0)
+    const removeNewClause = [...newClauseActions.querySelectorAll('button')].find((button) => button.textContent === '删除本条款')!
+    removeNewClause.click()
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('请先开启编辑权限')
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(2)
+    expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('未保存')
+
+    useAuthStore().currentUser!.editGrantExpiresAt = new Date(Date.now() + 60_000).toISOString()
+    await flushPromises()
+    removeNewClause.click()
+    await flushPromises()
+    expect(wrapper.findComponent(BusinessSheet).props('rows')).toHaveLength(1)
+  })
+
   it('从异常回源时定位可见合同，并按原 URL 返回筛选与分页状态', async () => {
     const returnTo = '/incidents?year=2026&section=manual&type=OPERATIONAL&incidentPage=4'
     window.history.replaceState({}, '', `/contract?from=incidents&contractId=${contract.id}&returnTo=${encodeURIComponent(returnTo)}`)
@@ -114,14 +350,12 @@ describe('ContractSheetPage', () => {
     const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
     await flushPromises()
 
-    const grid = wrapper.findComponent({ name: 'AgGridVue' })
-    await grid.vm.$emit('cell-edit-request', { data: contract, colDef: { field: 'payableAmountCents' }, newValue: '999.99' })
-    await grid.vm.$emit('cell-edit-request', { data: contract, colDef: { field: 'counterparty' }, newValue: '新供应商' })
     const sheet = wrapper.findComponent(BusinessSheet)
-    await sheet.vm.$emit('activateCell', sheet.props('rows')[0], 'clausePayableAmount')
-    const dialog = wrapper.get('[role="dialog"]')
-    await dialog.get('input').setValue('245,000.25')
-    await dialog.get('form').trigger('submit')
+    // 条款行以“合同:条款”作为行标识，原地编辑提交的条款金额必须回写到该条款而不是合同根。
+    await sheet.vm.$emit('updates', [
+      { rowId: `${contract.id}:line-1`, field: 'clausePayableAmount', value: '24500025' },
+      { rowId: `${contract.id}:line-1`, field: 'counterparty', value: '新供应商' },
+    ])
     await wrapper.get('[data-testid="sheet-save"]').trigger('click')
     await flushPromises()
 
@@ -334,8 +568,10 @@ describe('ContractSheetPage', () => {
 
   it('在字典项停用后仍为合同显示历史业务标签', async () => {
     const fetch = vi.fn()
-    for (const item of initialResponses([{ ...contract, contractStatusCode: 'E2E_HISTORICAL_STATUS' }])) fetch.mockResolvedValueOnce(item)
-    fetch.mockResolvedValueOnce(response({ code: 'E2E_HISTORICAL_STATUS', labelRaw: '历史状态', active: false }))
+    for (const item of initialResponses(
+      [{ ...contract, contractStatusCode: 'E2E_HISTORICAL_STATUS' }],
+      [response({ code: 'E2E_HISTORICAL_STATUS', labelRaw: '历史状态', active: false })],
+    )) fetch.mockResolvedValueOnce(item)
     vi.stubGlobal('fetch', fetch)
     authorize(['CONTRACT_VIEW'])
     const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
@@ -360,18 +596,13 @@ describe('ContractSheetPage', () => {
     expect(grid.emitted('editor-opened')).toBeUndefined()
   })
 
-  it('有合同和预算查看权限时可从已支付条款打开分摊抽屉，不依赖合同编辑态', async () => {
+  it('普通合同履约表的操作列不展示支付分摊入口', async () => {
     const fetch = vi.fn()
     for (const item of initialResponses()) fetch.mockResolvedValueOnce(item)
     vi.stubGlobal('fetch', fetch)
     authorize(['CONTRACT_VIEW', 'BUDGET_VIEW'])
-    const allocationStub = {
-      name: 'PaymentAllocationDrawer',
-      props: ['context'],
-      template: '<div data-testid="payment-allocation-drawer">{{ context.side }}:{{ context.contractYear }}:{{ context.executionLineId }}</div>',
-    }
     const wrapper = mount(ContractSheetPage, {
-      global: { plugins: [pinia], stubs: { AgGridVue: gridStub, PaymentAllocationDrawer: allocationStub } },
+      global: { plugins: [pinia], stubs: { AgGridVue: gridStub } },
     })
     await flushPromises()
 
@@ -380,12 +611,8 @@ describe('ContractSheetPage', () => {
     const actionColumn = (sheet.props('columnDefs') as Array<{ colId?: string; cellRenderer?: (params: unknown) => HTMLElement }>)
       .find((column) => column.colId === 'actions')!
     const cell = actionColumn.cellRenderer!({ data: row, node: { rowIndex: 0 }, api: { getDisplayedRowAtIndex: () => ({ data: row }) } })
-    const open = [...cell.querySelectorAll('button')].find((button) => button.textContent === '支付分摊')
-    expect(open).toBeTruthy()
-    open!.click()
-    await flushPromises()
-
-    expect(wrapper.get('[data-testid="payment-allocation-drawer"]').text()).toBe('source:2026:line-1')
+    expect(cell.textContent).not.toContain('支付分摊')
+    expect(wrapper.text()).not.toContain('支付分摊')
   })
 
   it('does not mount the sheet for a user without CONTRACT_VIEW', () => {

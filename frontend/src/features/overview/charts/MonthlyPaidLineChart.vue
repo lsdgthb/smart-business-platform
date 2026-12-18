@@ -29,7 +29,7 @@ function label(point: MetricRow): string { return `${point.group ?? '未分组'}
 
 <template>
   <section class="viz-root chart-card" data-testid="monthly-paid-line-chart" aria-labelledby="monthly-paid-title">
-    <header><h2 id="monthly-paid-title">月度合同实际支付</h2><p>仅统计已支付履约行，不以预算分摊重复计算。</p></header>
+    <header><h2 id="monthly-paid-title">月度合同实际支付</h2><p>仅统计合同履约表中已支付条款的实际支付金额。</p></header>
     <p class="chart-summary" data-testid="monthly-paid-summary" tabindex="0">{{ points.length ? `共 ${points.length} 个支付月份，最高为 ${formatYuanAmount(maximum.toString())} 元。` : '当前筛选范围内暂无支付月份。' }}</p>
     <div class="plot-wrap">
       <svg viewBox="0 0 300 180" role="group" aria-labelledby="monthly-paid-title monthly-paid-desc">

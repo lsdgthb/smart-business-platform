@@ -89,6 +89,42 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('PaymentAllocationDrawer', () => {
+  it('历史管理模式只查询现有分摊并只允许撤回有效记录', async () => {
+    const afterWithdrawal = { ...sourceView, allocatedAmountCents: '25000', remainingUnallocatedCents: '75000',
+      allocations: sourceView.allocations.map((item) => ({ ...item, active: false })) }
+    let withdrawn = false
+    const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const path = String(input)
+      if (path === '/api/v1/contract-years/2026/execution-lines/line-1/payment-allocations') {
+        return response(withdrawn ? afterWithdrawal : { ...sourceView,
+          allocations: [sourceView.allocations[0], { ...sourceView.allocations[1], active: false }] })
+      }
+      if (path === '/api/v1/auth/csrf') return response({ token: 'csrf-token', headerName: 'X-XSRF-TOKEN' })
+      if (path === '/api/v1/budget-years/2026/payment-allocations' && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toMatchObject({ id: 'allocation-a', version: '1', active: false })
+        withdrawn = true
+        return response({ id: 'allocation-a', version: '2' })
+      }
+      throw new Error(`Unexpected request: ${path}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+    const wrapper = mount(PaymentAllocationDrawer, { props: {
+      context: { side: 'source', contractYear: 2026, executionLineId: 'line-1' },
+      canEdit: true, hasActiveGrant: () => true, withdrawOnly: true,
+    } })
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="allocation-candidates"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="allocation-save"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="allocation-correct-allocation-a"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="allocation-withdraw-allocation-a"]').text()).toBe('撤回')
+    expect(wrapper.find('[data-testid="allocation-withdraw-allocation-b"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="allocation-withdraw-allocation-a"]').trigger('click')
+    await flushPromises()
+    expect(withdrawn).toBe(true)
+  })
+
   it('从合同权威付款打开时展示完整余额、现有分摊和可选预算目标', async () => {
     const wrapper = mount(PaymentAllocationDrawer, {
       props: {

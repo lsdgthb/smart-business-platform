@@ -94,7 +94,7 @@ onBeforeUnmount(clearPassword)
 </template>
 
 <style scoped>
-.edit-grant-dialog { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; padding: 1.5rem; background: rgb(23 32 51 / 45%); }
+.edit-grant-dialog { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 1.5rem; background: rgb(23 32 51 / 45%); }
 .edit-grant-card { display: grid; width: min(100%, 27rem); gap: 1rem; padding: 1.5rem; border: 1px solid #d9dee8; border-radius: .5rem; background: #fff; box-shadow: 0 .75rem 2rem rgb(23 32 51 / 25%); }
 .edit-grant-card h2, .edit-grant-card p { margin: 0; }
 .edit-grant-card > p { color: #526070; }

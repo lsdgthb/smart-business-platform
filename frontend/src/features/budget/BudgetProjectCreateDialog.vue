@@ -37,8 +37,18 @@ const projectName = ref('')
 const businessGroupName = ref('')
 const ownerName = ref('')
 const ownershipKey = ref(props.ownershipOptions.length === 1 ? props.ownershipOptions[0]!.key : '')
-const projectStartDate = ref('')
-const expectedAcceptanceDate = ref('')
+function toDateInputValue(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+const defaultStartDate = new Date()
+const defaultAcceptanceDate = new Date(defaultStartDate)
+defaultAcceptanceDate.setDate(defaultAcceptanceDate.getDate() + 7)
+const projectStartDate = ref(toDateInputValue(defaultStartDate))
+const expectedAcceptanceDate = ref(toDateInputValue(defaultAcceptanceDate))
 const error = ref('')
 const categoryPath = computed(() => [props.expenseLabel, props.primaryLabel, props.secondaryLabel].filter(Boolean).join(' / '))
 

@@ -1,6 +1,6 @@
 import { parseToCents } from '@/utils/money'
 
-export type SheetCellKind = 'text' | 'money' | 'date' | 'dictionary' | 'contract'
+export type SheetCellKind = 'text' | 'money' | 'date' | 'dictionary' | 'contract' | 'count'
 
 export interface SheetClipboardColumn<T extends { id: string }> {
   field: Extract<keyof T, string>
@@ -14,6 +14,17 @@ export interface SheetClipboardColumn<T extends { id: string }> {
   /** Project-level cells are editable only once per vertically merged aggregate group. */
   projectScoped?: boolean
   isEditable?: (row: T, rowIndex: number) => boolean
+  /** Long text cells keep their line breaks when edited in place with a textarea. */
+  multiline?: boolean
+  /**
+   * Opts this column into the kind-matched in-place control (date picker / dropdown / long text).
+   * Columns that leave it unset keep the plain single-line text box.
+   */
+  inPlaceControl?: boolean
+  /** Reads the raw current value, required for nested or derived columns. */
+  getValue?: (row: T) => unknown
+  /** Options (code → label) for a cell edited with an inline select control. */
+  getOptions?: (row: T) => Record<string, string>
 }
 
 export interface ContractClipboardOption {
@@ -26,7 +37,7 @@ export interface ContractClipboardOption {
 }
 
 export interface PasteValidationError {
-  code: 'CELL_LIMIT' | 'OUT_OF_RANGE' | 'READ_ONLY' | 'MERGED_NON_ROOT' | 'INVALID_MONEY' | 'INVALID_DATE' | 'INVALID_DICTIONARY' | 'INVALID_CONTRACT' | 'CROSS_YEAR_CONTRACT'
+  code: 'CELL_LIMIT' | 'OUT_OF_RANGE' | 'READ_ONLY' | 'MERGED_NON_ROOT' | 'INVALID_MONEY' | 'INVALID_DATE' | 'INVALID_COUNT' | 'INVALID_DICTIONARY' | 'INVALID_CONTRACT' | 'CROSS_YEAR_CONTRACT'
   message: string
   excelRow: number
   excelColumn: number
@@ -56,6 +67,7 @@ export interface ParseTsvResult<T extends { id: string }> {
 
 const MAX_PASTE_CELLS = 5_000
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const MAX_COUNT = 2_147_483_647
 
 function parseDate(value: string): string | null {
   if (!DATE_PATTERN.test(value)) return null
@@ -64,8 +76,8 @@ function parseDate(value: string): string | null {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : null
 }
 
-function pasteError<T extends { id: string }>(
-  code: PasteValidationError['code'], input: ParseTsvInput<T>, rowOffset: number, columnOffset: number, field: string, message: string,
+function pasteError(
+  code: PasteValidationError['code'], rowOffset: number, columnOffset: number, field: string, message: string,
 ): PasteValidationError {
   return {
     code,
@@ -78,9 +90,11 @@ function pasteError<T extends { id: string }>(
 }
 
 function convertCell<T extends { id: string }>(
-  rawValue: string, column: SheetClipboardColumn<T>, input: ParseTsvInput<T>, rowOffset: number, columnOffset: number,
+  rawValue: string, column: SheetClipboardColumn<T>, contractOptions: readonly ContractClipboardOption[] | undefined,
+  rowOffset = 0, columnOffset = 0,
 ): { value?: unknown; error?: PasteValidationError } {
-  const value = rawValue.trim()
+  // Long text cells keep their internal line breaks; every other kind trims the clipboard noise.
+  const value = column.multiline ? rawValue : rawValue.trim()
   if (value === '' && column.nullable) return { value: null }
   if (value === '' && column.kind === 'text') return { value: '' }
 
@@ -88,26 +102,32 @@ function convertCell<T extends { id: string }>(
     try {
       return { value: parseToCents(value, 'yuan').toString() }
     } catch {
-      return { error: pasteError('INVALID_MONEY', input, rowOffset, columnOffset, column.field, `${column.label}必须是非负、最多两位小数的金额。`) }
+      return { error: pasteError('INVALID_MONEY', rowOffset, columnOffset, column.field, `${column.label}必须是非负、最多两位小数的金额。`) }
     }
   }
   if (column.kind === 'date') {
     const parsed = parseDate(value)
     return parsed
       ? { value: parsed }
-      : { error: pasteError('INVALID_DATE', input, rowOffset, columnOffset, column.field, `${column.label}必须是有效的 YYYY-MM-DD 日期。`) }
+      : { error: pasteError('INVALID_DATE', rowOffset, columnOffset, column.field, `${column.label}必须是有效的 YYYY-MM-DD 日期。`) }
+  }
+  if (column.kind === 'count') {
+    const parsed = Number(value)
+    return Number.isInteger(parsed) && parsed >= 0 && parsed <= MAX_COUNT
+      ? { value: parsed }
+      : { error: pasteError('INVALID_COUNT', rowOffset, columnOffset, column.field, `${column.label}必须是非负整数。`) }
   }
   if (column.kind === 'dictionary') {
     const code = column.dictionaryLabels?.[value] ?? value
     return column.dictionaryValues?.includes(code)
       ? { value: code }
-      : { error: pasteError('INVALID_DICTIONARY', input, rowOffset, columnOffset, column.field, `${column.label}不是当前年度可用的字典值。`) }
+      : { error: pasteError('INVALID_DICTIONARY', rowOffset, columnOffset, column.field, `${column.label}不是当前年度可用的字典值。`) }
   }
   if (column.kind === 'contract') {
-    const contract = input.contractOptions?.find((option) =>
+    const contract = contractOptions?.find((option) =>
       option.id === value || option.contractNumber === value || option.name === value)
     if (!contract || !contract.active) {
-      return { error: pasteError('INVALID_CONTRACT', input, rowOffset, columnOffset, column.field, `${column.label}不在当前可选合同中。`) }
+      return { error: pasteError('INVALID_CONTRACT', rowOffset, columnOffset, column.field, `${column.label}不在当前可选合同中。`) }
     }
     return { value: contract.id }
   }
@@ -127,7 +147,7 @@ export function parseAndValidateTsv<T extends { id: string }>(input: ParseTsvInp
     const width = matrix[0]?.split('\t').length || 1
     return {
       updates: [],
-      errors: [pasteError('CELL_LIMIT', input, Math.floor(overflowIndex / width), overflowIndex % width, '', `一次最多粘贴 ${MAX_PASTE_CELLS} 个单元格。`)],
+      errors: [pasteError('CELL_LIMIT', Math.floor(overflowIndex / width), overflowIndex % width, '', `一次最多粘贴 ${MAX_PASTE_CELLS} 个单元格。`)],
     }
   }
 
@@ -140,18 +160,18 @@ export function parseAndValidateTsv<T extends { id: string }>(input: ParseTsvInp
       const row = input.rows[rowIndex]
       const column = input.columns[columnIndex]
       if (!row || !column) {
-        errors.push(pasteError('OUT_OF_RANGE', input, rowOffset, columnOffset, column?.field ?? '', '粘贴区域超出当前表格范围。'))
+        errors.push(pasteError('OUT_OF_RANGE', rowOffset, columnOffset, column?.field ?? '', '粘贴区域超出当前表格范围。'))
         return
       }
       if (column.readOnly) {
-        errors.push(pasteError('READ_ONLY', input, rowOffset, columnOffset, column.field, `${column.label}为只读字段。`))
+        errors.push(pasteError('READ_ONLY', rowOffset, columnOffset, column.field, `${column.label}为只读字段。`))
         return
       }
       if (column.isEditable && !column.isEditable(row, rowIndex)) {
-        errors.push(pasteError('MERGED_NON_ROOT', input, rowOffset, columnOffset, column.field, `${column.label}仅可在纵向合并单元格的首行编辑。`))
+        errors.push(pasteError('MERGED_NON_ROOT', rowOffset, columnOffset, column.field, `${column.label}仅可在纵向合并单元格的首行编辑。`))
         return
       }
-      const converted = convertCell(rawValue, column, input, rowOffset, columnOffset)
+      const converted = convertCell(rawValue, column, input.contractOptions, rowOffset, columnOffset)
       if (converted.error) {
         errors.push(converted.error)
         return

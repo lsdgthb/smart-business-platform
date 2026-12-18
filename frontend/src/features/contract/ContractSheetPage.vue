@@ -3,16 +3,14 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import BusinessSheet from '@/components/business-sheet/BusinessSheet.vue'
 import SheetPageHeader from '@/components/business-sheet/SheetPageHeader.vue'
-import type { PasteValidationError, SheetCellUpdate, SheetClipboardColumn } from '@/components/business-sheet/useGridClipboard'
+import type { PasteValidationError, SheetCellKind, SheetCellUpdate, SheetClipboardColumn } from '@/components/business-sheet/useGridClipboard'
 import { registerUnsavedChangesGuard } from '@/app/router'
 import { useEditGrant } from '@/app/useEditGrant'
 import { useSheetDraft, type SheetRow } from '@/stores/sheetDraft'
 import { useAuthStore } from '@/stores/auth'
 import ContractEditDialog from './ContractEditDialog.vue'
-import PaymentAllocationDrawer from '@/features/payment-allocation/PaymentAllocationDrawer.vue'
-import type { PaymentAllocationContext } from '@/features/payment-allocation/usePaymentAllocationDrawer'
 import { buildContractColumnDefs, editFields, type ContractColumnKey } from './contractColumns'
-import { blankContract, buildContractGridRows, compareContractClauses, dictionaries, editFieldValue, editTaxBasis, insertClauseAtTop, listContractLabels, ownershipChoices, type ContractGridRow } from './contractRows'
+import { blankContract, buildContractGridRows, compareContractClauses, dictionaries, editFieldValue, editTaxBasis, insertClauseAtTop, listContractLabels, ownershipChoices, type ContractEditField, type ContractGridRow } from './contractRows'
 import {
   ContractApiProblemError,
   fetchContractDictionary,
@@ -27,8 +25,11 @@ interface FiscalYear {
   version: string
 }
 
-type ContractClipboardColumn = Omit<SheetClipboardColumn<ContractSheetItem>, 'field' | 'isEditable'> & {
+type ContractClipboardColumn = Omit<SheetClipboardColumn<ContractSheetItem>, 'field' | 'isEditable' | 'getValue' | 'getOptions'> & {
   field: string
+  isEditable?: (row: never, rowIndex: number) => boolean
+  getValue?: (row: never) => unknown
+  getOptions?: (row: never) => Record<string, string>
 }
 
 const auth = useAuthStore()
@@ -47,7 +48,6 @@ const saveConfirmed = ref(false)
 const pasteErrors = ref<PasteValidationError[]>([])
 const draft = useSheetDraft<ContractSheetItem>()
 const editor = ref<{ key: ContractColumnKey; row: ContractGridRow; allowed: boolean } | 'create' | null>(null)
-const allocationContext = ref<PaymentAllocationContext | null>(null)
 const editorDirty = ref(false)
 const editorChoices = ref<Record<string, string>>({})
 const editorOptionsLoading = ref(false)
@@ -67,8 +67,6 @@ let unregisterUnsavedChangesGuard: (() => void) | null = null
 
 const canView = computed(() => auth.currentUser?.permissions.includes('CONTRACT_VIEW') ?? false)
 const canEdit = computed(() => auth.currentUser?.permissions.includes('CONTRACT_EDIT') ?? false)
-const canViewAllocation = computed(() => (auth.currentUser?.permissions.includes('BUDGET_VIEW') ?? false) && canView.value)
-const canEditAllocation = computed(() => auth.currentUser?.permissions.includes('BUDGET_EDIT') ?? false)
 const sheetEditable = computed(() => sheetReady.value && canEdit.value && grantState.value === 'active' && openYears.value.size > 0)
 const interactiveEditable = computed(() => sheetEditable.value && !saving.value)
 const createScopes = computed(() => ownershipChoices(auth.currentUser?.dataScope))
@@ -79,12 +77,172 @@ const editorEditable = computed(() => editorAllowed.value && interactiveEditable
 const visibleContracts = computed(() => draft.rows.value.filter((row) => row.active))
 const saveDisabled = computed(() => saving.value || !sheetEditable.value || !draft.canSave.value || draft.validationErrors.value.length > 0)
 
+/** Year-scoped dictionary options (code → label), keyed by `${year}:${type}`. */
+const dictionaryOptionCache = ref<Record<string, Record<string, string>>>({})
+
+function dictionaryTypeOf(field: string): string | undefined {
+  return Object.hasOwn(dictionaries, field) ? dictionaries[field as keyof typeof dictionaries] : undefined
+}
+
+/** Options for a select cell: static business choices first, otherwise the caller's year dictionary. */
+function cellOptions(key: ContractColumnKey, row: ContractGridRow): Record<string, string> | undefined {
+  const input: ContractEditField = editFields[key]
+  if (input.kind !== 'select') return undefined
+  if (input.choices) return { ...input.choices }
+  const type = dictionaryTypeOf(key)
+  return type ? dictionaryOptionCache.value[`${row.year}:${type}`] : undefined
+}
+
+/** Year-scoped dictionary types behind the sheet's dropdown cells, pulled once per open year. */
+const dictionaryTypes = [...new Set((Object.keys(editFields) as ContractColumnKey[])
+  .map((key) => dictionaryTypeOf(key))
+  .filter((type): type is string => type !== undefined))]
+
+/** Pulls the year-scoped dictionaries the open years need so select cells open with their options. */
+async function preloadContractDictionaries(rows: readonly ContractSheetItem[]): Promise<void> {
+  const open = openYears.value
+  const pending: Promise<void>[] = []
+  for (const year of new Set(rows.filter((row) => open.has(row.year)).map((row) => row.year))) {
+    for (const type of dictionaryTypes) {
+      const cacheKey = `${year}:${type}`
+      if (dictionaryOptionCache.value[cacheKey]) continue
+      pending.push(fetchContractDictionary(type, year).then((options) => {
+        dictionaryOptionCache.value = {
+          ...dictionaryOptionCache.value,
+          [cacheKey]: Object.fromEntries(options.map((item) => [item.code, item.labelRaw])),
+        }
+      }).catch(() => undefined))
+    }
+  }
+  await Promise.all(pending)
+}
+
+function cellKind(key: ContractColumnKey): SheetCellKind {
+  const kind: ContractEditField['kind'] = editFields[key].kind
+  if (kind === 'select') return 'dictionary'
+  // Department cells are filtered out of the clipboard list; treat any leftover as plain text.
+  return kind === 'multiline' || kind === 'department' ? 'text' : kind
+}
+
+/** Every writable column edits in place; only the department picker still opens the dialog. */
+const inPlaceFields = new Set<string>([
+  'contractNumber', 'counterparty', 'totalAmountCents', 'expirationDate',
+  ...(Object.keys(editFields) as ContractColumnKey[]).filter((key) => editFields[key].kind !== 'department'),
+])
+
 const clipboardColumns: ContractClipboardColumn[] = [
-  { field: 'counterparty', label: '供应商/相对方', kind: 'text', nullable: true },
-  { field: 'expirationDate', label: '到期日', kind: 'date', nullable: true },
-  { field: 'totalAmountCents', label: '合同总价', kind: 'money', nullable: true },
+  // Saved contract numbers are immutable, so only an unsaved draft row can rename itself.
+  { field: 'contractNumber', label: '合同编号', kind: 'text', inPlaceControl: true,
+    isEditable: (row: ContractGridRow) => !row.version },
+  { field: 'counterparty', label: '厂商', kind: 'text', nullable: true, inPlaceControl: true },
+  { field: 'totalAmountCents', label: '合同总价款', kind: 'money', nullable: true, inPlaceControl: true },
+  { field: 'expirationDate', label: '合同到期时间', kind: 'date', nullable: true, inPlaceControl: true },
+  ...(Object.keys(editFields) as ContractColumnKey[])
+    .filter((key) => editFields[key].kind !== 'department')
+    .map((key) => {
+      const input: ContractEditField = editFields[key]
+      const column: ContractClipboardColumn = {
+        field: key, label: input.label, kind: cellKind(key), nullable: true,
+        inPlaceControl: true, multiline: input.kind === 'multiline',
+        getValue: (row: ContractGridRow) => editFieldValue(row, input),
+      }
+      if (input.kind === 'select') {
+        // Static business choices carry their own code list; year-scoped dictionaries are validated on save.
+        if (input.choices) column.dictionaryValues = Object.keys(input.choices)
+        column.getOptions = (row: ContractGridRow) => cellOptions(key, row) ?? {}
+      }
+      return column
+    }),
 ]
-const editableFields = new Set(clipboardColumns.map((column) => column.field))
+
+type ContractCellUpdate = { rowId: string; field: string; value: unknown }
+
+/** Splits a grid row id back into its contract id and, for clause rows, the execution line id. */
+function splitRowId(rowId: string): [string, string | null] {
+  const separator = rowId.indexOf(':')
+  return separator < 0 ? [rowId, null] : [rowId.slice(0, separator), rowId.slice(separator + 1)]
+}
+
+/**
+ * Routes an in-place/paste cell update from a clause row back onto the aggregate that owns it:
+ * root columns replace one contract field, department-detail columns merge into `details`,
+ * tax-basis columns patch their execution line and clause columns patch that line's terms.
+ */
+function routeCellUpdates(updates: readonly ContractCellUpdate[]): SheetCellUpdate<ContractSheetItem>[] | null {
+  const perContract = new Map<string, {
+    root: Map<Extract<keyof ContractSheetItem, string>, unknown>
+    details: Map<string, unknown>
+    lines: Map<string, { taxIncludedAmountCents?: unknown; taxExcludedAmountCents?: unknown }>
+    clauses: Map<string, Map<string, unknown>>
+  }>()
+  for (const update of updates) {
+    if (!inPlaceFields.has(update.field)) return null
+    const [contractId, lineId] = splitRowId(update.rowId)
+    const year = rowYears.value.get(contractId)
+    if (year == null || !openYears.value.has(year)) return null
+    const bucket = perContract.get(contractId)
+      ?? { root: new Map(), details: new Map(), lines: new Map(), clauses: new Map() }
+    perContract.set(contractId, bucket)
+    if (!Object.hasOwn(editFields, update.field)) {
+      // Columns kept outside `editFields` (编号、厂商、总价款、到期时间) map straight onto the contract.
+      bucket.root.set(update.field as Extract<keyof ContractSheetItem, string>, update.value)
+      continue
+    }
+    const input = editFields[update.field as ContractColumnKey]
+    if (input.area === 'root') bucket.root.set(input.field, update.value)
+    else if (input.area === 'details') bucket.details.set(input.field, update.value)
+    else {
+      if (!lineId) return null
+      if (input.area === 'line') {
+        bucket.lines.set(lineId, { ...bucket.lines.get(lineId), [input.field]: update.value })
+      } else {
+        bucket.clauses.set(lineId, new Map(bucket.clauses.get(lineId)).set(input.field, update.value))
+      }
+    }
+  }
+  const routed: SheetCellUpdate<ContractSheetItem>[] = []
+  for (const [contractId, bucket] of perContract) {
+    const root = draft.rows.value.find((row) => row.id === contractId)
+    if (!root) return null
+    for (const [field, value] of bucket.root) routed.push({ rowId: contractId, field, value })
+    if (bucket.details.size) {
+      routed.push({ rowId: contractId, field: 'details', value: { ...root.details, ...Object.fromEntries(bucket.details) } })
+    }
+    if (bucket.lines.size || bucket.clauses.size) {
+      const baseline = draft.baseline.value.find((row) => row.id === contractId)
+      routed.push({ rowId: contractId, field: 'executionLines', value: root.executionLines.map((line) => {
+        let next = line
+        const linePatch = bucket.lines.get(line.id)
+        if (linePatch) {
+          const original = baseline?.executionLines.find((item) => item.id === line.id)
+          for (const [field, value] of Object.entries(linePatch)) {
+            next = editTaxBasis(next, original, field as 'taxIncludedAmountCents' | 'taxExcludedAmountCents', value == null ? null : String(value))
+          }
+        }
+        const clausePatch = bucket.clauses.get(line.id)
+        return clausePatch ? { ...next, clause: { ...next.clause, ...Object.fromEntries(clausePatch) } } : next
+      }) })
+    }
+  }
+  return routed
+}
+
+/** Keeps the dropdown label of a freshly chosen dictionary code so the cell shows it right away. */
+function rememberDictionaryLabels(updates: readonly ContractCellUpdate[]): void {
+  const next = { ...dictionaryLabels.value }
+  let changed = false
+  for (const update of updates) {
+    const type = dictionaryTypeOf(update.field)
+    if (!type || typeof update.value !== 'string' || !update.value) continue
+    const year = rowYears.value.get(splitRowId(update.rowId)[0])
+    const label = year == null ? undefined : dictionaryOptionCache.value[`${year}:${type}`]?.[update.value]
+    if (label && next[`${update.field}:${update.value}`] !== label) {
+      next[`${update.field}:${update.value}`] = label
+      changed = true
+    }
+  }
+  if (changed) dictionaryLabels.value = next
+}
 
 async function loadYears(): Promise<void> {
   const response = await fetch('/api/v1/fiscal-years', { credentials: 'same-origin' })
@@ -150,6 +308,7 @@ async function loadSheet(): Promise<void> {
     dictionaryLabels.value = labels
     draft.setBaseline(rows)
     sheetReady.value = true
+    await preloadContractDictionaries(rows)
     await revealRequestedContract()
   } catch (reason) {
     if (!isCurrentLoad(sequence, controller)) return
@@ -174,6 +333,30 @@ function closeEditor(): void {
 
 function canWriteRow(id: string): boolean {
   return interactiveEditable.value && hasActiveGrant() && openYears.value.has(rowYears.value.get(id) ?? -1)
+}
+
+function ensureActionWritable(year?: number): boolean {
+  clearSaveNotices()
+  if (year !== undefined && !openYears.value.has(year)) {
+    error.value = `${year} 年度已关闭，只能查看。`
+    return false
+  }
+  if (!interactiveEditable.value || !hasActiveGrant()) {
+    error.value = '请先开启编辑权限。'
+    emit('requestEdit')
+    return false
+  }
+  return true
+}
+
+function requestNewContract(): void {
+  if (!openYears.value.size) {
+    clearSaveNotices()
+    error.value = '当前没有可编辑的开放年度。'
+    return
+  }
+  if (!ensureActionWritable()) return
+  newContract()
 }
 
 function newContract(): void {
@@ -219,21 +402,21 @@ function updateRecord(updates: Array<{ rowId: string; field: keyof ContractSheet
 
 async function addClause(id: string): Promise<void> {
   const root = draft.rows.value.find((row) => row.id === id)
-  if (!root || !canWriteRow(id) || editor.value) return
+  if (!root || !ensureActionWritable(root.year) || editor.value) return
   const lines = insertClauseAtTop(root.executionLines)
   if (!updateRecord([{ rowId: id, field: 'executionLines', value: lines }])) return
   const row = gridRows.value.find((item) => item.sourceId === id && item.execution?.id === lines[0]!.id)
   if (!row) return
-  const opened = openField(row, 'paymentClause')
   const clearedFilters = await sheet.value?.revealRow(row.id, 'paymentClause')
   if (clearedFilters) saveMessage.value = '已清除筛选并定位到新增支付条款。'
-  await opened
+  // Open the new clause's text cell in place instead of a dialog so the row behaves like every other cell.
+  await sheet.value?.beginEdit(row.id, 'paymentClause')
 }
 
 function removeClause(id: string, clauseId: string): void {
   const root = draft.rows.value.find((row) => row.id === id)
   const target = root?.executionLines.find((line) => line.id === clauseId && line.active)
-  if (!root || !target || !canWriteRow(id)) return
+  if (!root || !target || !ensureActionWritable(root.year)) return
   if (!root.executionLines.some((line) => line.active && line.id !== clauseId)) {
     error.value = '每份合同至少保留一条支付条款。'
     return
@@ -249,7 +432,7 @@ function removeClause(id: string, clauseId: string): void {
 
 function removeContract(id: string): void {
   const root = draft.rows.value.find((row) => row.id === id)
-  if (!root || !canWriteRow(id)) return
+  if (!root || !ensureActionWritable(root.year)) return
   const references = [
     [root.referenceCounts.budgetProjects, '预算明细'], [root.referenceCounts.paymentAllocations, '支付分摊'],
     [root.referenceCounts.incidents, '异常事项'],
@@ -299,13 +482,13 @@ async function openField(row: ContractGridRow, key: ContractColumnKey): Promise<
 }
 
 function activateField(row: SheetRow, column: string): void {
-  if (Object.hasOwn(editFields, column)) void openField(row as ContractGridRow, column as ContractColumnKey)
+  // Every writable column edits in place through the sheet overlay; only the department picker
+  // still needs the dialog because it has no inline control.
+  if (Object.hasOwn(editFields, column) && editFields[column as ContractColumnKey].kind === 'department') {
+    void openField(row as ContractGridRow, column as ContractColumnKey)
+  }
 }
 
-function openAllocation(row: ContractGridRow): void {
-  if (!canViewAllocation.value || row.execution?.paymentStatus !== 'PAID') return
-  allocationContext.value = { side: 'source', contractYear: row.year, executionLineId: row.execution.id }
-}
 
 function applyField(value: string | number | null): void {
   const current = editor.value
@@ -340,17 +523,26 @@ const columns = buildContractColumnDefs({
   removeContract,
   removeClause,
   edit: openField,
-  canEdit: () => interactiveEditable.value,
-  openAllocation,
-  canViewAllocation: () => canViewAllocation.value,
+  canShowActions: () => canEdit.value,
 })
 
-function applyUpdates(updates: Array<{ rowId: string; field: string; value: unknown }>): void {
+function applyUpdates(updates: ContractCellUpdate[]): void {
   if (!interactiveEditable.value || !hasActiveGrant()) return
-  if (updates.some((update) => !editableFields.has(update.field) || !openYears.value.has(rowYears.value.get(update.rowId) ?? -1))) return
+  const required = updates.find((update) => (update.field === 'name' || update.field === 'contractNumber')
+    && !String(update.value ?? '').trim())
+  if (required) {
+    error.value = `${required.field === 'name' ? '合同名称' : '合同编号'}不能为空。`
+    return
+  }
+  const routed = routeCellUpdates(updates)
+  if (!routed) {
+    error.value = '该单元格当前不可编辑。'
+    return
+  }
   saveMessage.value = ''
   saveConfirmed.value = false
-  const result = draft.applyChanges(updates as SheetCellUpdate<ContractSheetItem>[])
+  rememberDictionaryLabels(updates)
+  const result = draft.applyChanges(routed)
   if (result.limitExceeded) {
     error.value = draft.changedRowLimitError.value ?? '一次最多保存 100 个聚合根。'
     return
@@ -496,7 +688,7 @@ onBeforeUnmount(() => {
       @discard="discardDraft"
     >
       <button v-if="sourceReturnTarget" type="button" class="platform-button" data-testid="source-return" @click="returnToIncidents">返回异常事项</button>
-      <button v-if="canEdit" type="button" class="platform-button" :disabled="!interactiveEditable" @click="newContract">＋ 新增合同</button>
+      <button v-if="canEdit" type="button" class="platform-button" :disabled="loading || saving" @click="requestNewContract">＋ 新增合同</button>
       <details v-if="years.length" class="export-menu">
         <summary class="platform-button">导出整表</summary>
         <div><section v-for="year in years" :key="year.year"><strong>{{ year.year }}年</strong>
@@ -525,9 +717,11 @@ onBeforeUnmount(() => {
       empty-message="暂无合同记录，开启编辑后点击“新增合同”录入。"
       :compact-pinned="['serial', 'contractNumber', 'name']"
       :refresh-on-model-columns="['actions']"
+      :row-height="72"
       keep-groups-on-sort
       :column-defs="columns"
       :clipboard-columns="clipboardColumns"
+      :preserve-row-ids="true"
       :year="0"
       :dirty="draft.isDirty.value"
       :changed-rows="draft.changedRows.value.length"
@@ -559,18 +753,15 @@ onBeforeUnmount(() => {
       @close="closeEditor" @dirty="editorDirty = $event" @request-edit="emit('requestEdit')"
       @create="createContract" @apply="applyField"
     />
-    <PaymentAllocationDrawer v-if="allocationContext" :context="allocationContext"
-      :can-edit="canEditAllocation" :has-active-grant="hasActiveGrant"
-      @close="allocationContext = null" @request-edit="emit('requestEdit')"
-      @saved="saveMessage = '支付分摊已更新。'" />
   </section>
 </template>
 
 <style scoped>
-:deep(.contract-cell-link) { display: inline-block; max-width: 100%; padding: 0 3px; border: 0; background: transparent; color: #254e89; font: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+:deep(.contract-cell-link) { display: block; max-width: 100%; padding: 1px 3px; border: 0; background: transparent; color: #254e89; font: inherit; cursor: pointer; white-space: nowrap; text-align: left; }
 :deep(.contract-cell-link:hover) { text-decoration: underline; }
+:deep(.contract-cell-link.is-add) { font-weight: 700; }
 :deep(.contract-cell-link.is-danger) { color: #a12a27; }
 :deep(.contract-cell-control) { display: block; max-width: 100%; overflow: hidden; }
-:deep(.contract-row-actions) { display: flex; flex-wrap: wrap; align-content: center; min-height: 34px; column-gap: 4px; line-height: 15px; }
+:deep(.contract-row-actions) { display: flex; min-height: 70px; flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: flex-start; line-height: 18px; }
 .export-menu { position: relative; }.export-menu summary { list-style: none; cursor: pointer; }.export-menu > div { position: absolute; z-index: 15; right: 0; top: calc(100% + 6px); min-width: 19rem; border: 1px solid var(--platform-line); padding: .75rem; background: #fff; box-shadow: 0 .5rem 1.5rem rgb(20 40 80 / 18%); }.export-menu section { display: grid; grid-template-columns: 5rem 1fr 1fr; gap: .6rem; align-items: center; padding: .35rem 0; }.export-menu a { color: #254e89; font-weight: 700; white-space: nowrap; }
 </style>

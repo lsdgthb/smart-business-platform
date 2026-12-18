@@ -9,6 +9,7 @@ export type ApplicationRouteId =
   | 'users'
   | 'audit'
   | 'imports'
+  | 'paymentAllocations'
 
 export interface ApplicationRoute {
   id: ApplicationRouteId
@@ -33,6 +34,7 @@ export const applicationRoutes: readonly ApplicationRoute[] = [
   { id: 'users', path: '/admin/users', label: '用户角色', requiredAnyPermission: ['IAM_ADMIN'] },
   { id: 'audit', path: '/admin/audit', label: '审计', requiredAnyPermission: ['IAM_ADMIN'] },
   { id: 'imports', path: '/admin/imports', label: '导入任务', requiredAnyPermission: ['BUDGET_EDIT', 'CONTRACT_EDIT'] },
+  { id: 'paymentAllocations', path: '/admin/payment-allocations', label: '历史支付分摊', requiredAnyPermission: ['IAM_ADMIN'] },
 ]
 
 const routeById = new Map(applicationRoutes.map((route) => [route.id, route]))
@@ -64,6 +66,6 @@ export function visibleNavigation(permissions: readonly string[]): VisibleNaviga
 
   return {
     primary: (['overview', 'budget', 'contract', 'incidents'] as const).filter(visible).map(byId),
-    management: (['years', 'dictionaries', 'users', 'audit', 'imports'] as const).filter(visible).map(byId),
+    management: (['years', 'dictionaries', 'users', 'audit', 'imports', 'paymentAllocations'] as const).filter(visible).map(byId),
   }
 }

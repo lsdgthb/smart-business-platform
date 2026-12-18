@@ -13,8 +13,6 @@ import { useAuthStore } from '@/stores/auth'
 import { formatYuanAmount } from '@/utils/money'
 import BudgetContractPicker from './BudgetContractPicker.vue'
 import BudgetProjectCreateDialog from './BudgetProjectCreateDialog.vue'
-import PaymentAllocationDrawer from '@/features/payment-allocation/PaymentAllocationDrawer.vue'
-import type { PaymentAllocationContext } from '@/features/payment-allocation/usePaymentAllocationDrawer'
 import { budgetDetailColumnDefs } from './budgetColumns'
 import { buildBudgetDetailGridRows, listBudgetCategoryBranches, normalizeBudgetProjectCategories, type BudgetCategoryBranch, type BudgetDetailGridRow } from './budgetRows'
 import { ApiProblemError, fetchBudgetDetailServerRows, saveBudgetDetailProjects, type BudgetWarning } from './budgetApi'
@@ -39,7 +37,6 @@ const categories = ref<BudgetCategoryBranch[]>([])
 const contractOptionCache = ref<ContractOption[]>([])
 const createBranch = ref<BudgetCategoryBranch | null>(null)
 const contractPickerProjectId = ref<string | null>(null)
-const allocationContext = ref<PaymentAllocationContext | null>(null)
 const sourceLocationMessage = ref('')
 const sourceReturnTarget = ref(readIncidentReturnTarget())
 const draft = useBudgetDetailDraft()
@@ -50,8 +47,6 @@ let unregisterUnsavedChangesGuard: (() => void) | null = null
 const canView = computed(() => auth.currentUser?.permissions.includes('BUDGET_VIEW') ?? false)
 const canEdit = computed(() => auth.currentUser?.permissions.includes('BUDGET_EDIT') ?? false)
 const canManageYears = computed(() => auth.currentUser?.permissions.includes('YEAR_MANAGE') ?? false)
-const canViewAllocation = computed(() => canView.value && (auth.currentUser?.permissions.includes('CONTRACT_VIEW') ?? false))
-const canEditAllocation = computed(() => canEdit.value)
 const selectedYearStatus = computed(() => years.value.find((item) => item.year === selectedYear.value)?.status)
 const sheetEditable = computed(() => sheetReady.value && canEdit.value && grantState.value === 'active' && selectedYearStatus.value === 'OPEN')
 const interactiveEditable = computed(() => sheetEditable.value && !saving.value)
@@ -93,10 +88,6 @@ function openContractPicker(projectId: string): void {
   const project = draft.projects.value.find((item) => item.id === projectId)
   if (project?.modelVersion === 'DETAIL') contractPickerProjectId.value = projectId
 }
-function openAllocation(row: BudgetDetailGridRow): void {
-  if (!canViewAllocation.value || !row.detailId) return
-  allocationContext.value = { side: 'target', budgetYear: selectedYear.value, detailId: row.detailId }
-}
 const gridColumns = computed(() => budgetDetailColumnDefs.map((column) => {
   const field = column.field ?? column.colId
   if (field === 'primaryCategoryCode' || field === 'secondaryCategoryCode') return {
@@ -106,10 +97,6 @@ const gridColumns = computed(() => budgetDetailColumnDefs.map((column) => {
   }
   if (field === 'contractNumber') return { ...column, cellRendererParams: {
     canAddDetail: () => interactiveEditable.value, onAddDetail: (projectId: string) => openContractPicker(projectId),
-  } }
-  if (field === 'allocationActions') return { ...column, cellRendererParams: {
-    canViewAllocation: () => canViewAllocation.value,
-    onOpenAllocation: openAllocation,
   } }
   return column
 }))
@@ -156,7 +143,7 @@ const businessErrors: Record<string, string> = {
   EDIT_GRANT_REQUIRED: '编辑授权已到期，草稿已保留，请重新授权后保存。',
   BUDGET_MODEL_VERSION_MISMATCH: '该历史预算尚未显式转换为新版明细模型，当前不能写入合同明细。',
   BUDGET_WRITE_OFF_RULE_PENDING: '核销金额超过本行支付金额的规则仍待业务确认，本次未保存。',
-  BUDGET_DETAIL_HAS_ACTIVE_ALLOCATIONS: '该预算明细已有有效支付分摊。请先打开“支付分摊”停用有效分摊，再改绑合同、停用明细或切换支付状态。',
+  BUDGET_DETAIL_HAS_ACTIVE_ALLOCATIONS: '该预算明细存在受保护的历史支付关联。请联系平台管理员在“历史支付分摊”中撤回有效记录，再改绑合同、停用明细或切换支付状态。',
   IDEMPOTENCY_KEY_REUSED: '请求键已绑定其他保存内容，请重新保存。',
 }
 
@@ -373,10 +360,6 @@ onBeforeUnmount(() => { activeLoad?.abort(); unregisterUnsavedChangesGuard?.() }
       @close="createBranch = null" @request-edit="emit('requestEdit')" @create="createProject" />
     <BudgetContractPicker v-if="contractPickerProjectId" :editable="interactiveEditable" :budget-year="selectedYear"
       @close="contractPickerProjectId = null" @select="selectContract" />
-    <PaymentAllocationDrawer v-if="allocationContext" :context="allocationContext"
-      :can-edit="canEditAllocation" :has-active-grant="hasActiveGrant"
-      @close="allocationContext = null" @request-edit="emit('requestEdit')"
-      @saved="warnings = []" />
   </section>
 </template>
 

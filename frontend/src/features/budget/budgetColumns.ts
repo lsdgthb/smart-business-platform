@@ -1,4 +1,4 @@
-import type { ColDef, ICellRendererParams, SpanRowsParams, ValueFormatterParams } from 'ag-grid-community'
+import type { ColDef, SpanRowsParams, ValueFormatterParams } from 'ag-grid-community'
 
 import MoneyCellEditor from '@/components/business-sheet/MoneyCellEditor.vue'
 import { formatYuanAmount } from '@/utils/money'
@@ -147,26 +147,6 @@ const detailMoney = (field: keyof BudgetDetailGridRow, headerName: string, reado
   cellClass: readonly ? 'sheet-amount sheet-formula' : 'sheet-amount',
 })
 
-type AllocationActionParams = ICellRendererParams<BudgetDetailGridRow> & {
-  canViewAllocation?: () => boolean
-  onOpenAllocation?: (row: BudgetDetailGridRow) => void
-}
-
-function allocationActionRenderer(params: AllocationActionParams): HTMLElement {
-  const wrap = document.createElement('div')
-  if (!params.data?.detailId || !params.canViewAllocation?.()) return wrap
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.className = 'platform-button'
-  button.textContent = params.data.paymentStatusCode === 'PAID' ? '支付分摊' : '查看不可分摊说明'
-  button.addEventListener('click', (event) => {
-    event.stopPropagation()
-    params.onOpenAllocation?.(params.data!)
-  })
-  wrap.append(button)
-  return wrap
-}
-
 /** V21/DETAIL sheet. Formula and reference fields are intentionally not writable columns. */
 export const budgetDetailColumnDefs: DetailColumn[] = [
   {
@@ -233,8 +213,6 @@ export const budgetDetailColumnDefs: DetailColumn[] = [
   },
   { field: 'contractNumber', headerName: '合同编号', width: 165, editable: false, filter: 'agTextColumnFilter', cellRenderer: BudgetContractCell },
   { field: 'contractName', headerName: '合同名称', width: 180, editable: false, filter: 'agTextColumnFilter' },
-  { colId: 'allocationActions', headerName: '支付分摊', width: 135, editable: false, sortable: false,
-    cellRenderer: allocationActionRenderer },
   {
     field: 'paymentStatusCode', headerName: '支付状态', width: 105, editable: detailEditable,
     filter: 'agTextColumnFilter',
