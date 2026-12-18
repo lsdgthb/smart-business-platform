@@ -166,7 +166,7 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     await wrapper.get('[data-testid="sheet-save"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('请先打开“支付分摊”停用有效分摊')
+    expect(wrapper.get('[role="alert"]').text()).toContain('请联系平台管理员在“历史支付分摊”中撤回有效记录')
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('未保存')
     expect(wrapper.text()).not.toContain('The request violates a business rule')
   })
@@ -352,5 +352,21 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     expect(rows[0]).toMatchObject({ sourceId: null, projectName: '待新增项目' })
     expect(wrapper.text()).not.toContain('仅属于 2026 的草稿')
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('没有修改')
+  })
+
+  it('预算填报表不展示支付分摊列和入口', async () => {
+    const fetch = vi.fn()
+    for (const item of initialResponses()) fetch.mockResolvedValueOnce(item)
+    stubBudgetFetch(fetch)
+    authorize(['BUDGET_VIEW', 'CONTRACT_VIEW'])
+    const wrapper = mount(BudgetSheetPage, {
+      global: { plugins: [pinia], stubs: { AgGridVue: gridStub } },
+    })
+    await flushPromises()
+
+    const sheet = wrapper.findComponent(BusinessSheet)
+    const fields = (sheet.props('columnDefs') as Array<{ colId?: string; headerName?: string }>)
+    expect(fields.some((column) => column.colId === 'allocationActions' || column.headerName === '支付分摊')).toBe(false)
+    expect(wrapper.text()).not.toContain('支付分摊')
   })
 })

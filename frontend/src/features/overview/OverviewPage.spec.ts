@@ -84,6 +84,9 @@ describe('OverviewPage', () => {
     expect(comparison.text()).toContain('年度预计支出')
     expect(comparison.text()).toContain('待付款金额')
     expect(comparison.text()).toContain('暂无范围内记录')
+    expect(wrapper.find('[data-testid="metric-BUDGET_PROJECT_PAID"]').exists()).toBe(false)
+    expect(comparison.text()).not.toContain('项目已分摊')
+    expect(wrapper.text()).not.toContain('分摊')
 
     const visibleText = wrapper.text()
     expect(visibleText).not.toContain('CONTRACT_TOTAL')

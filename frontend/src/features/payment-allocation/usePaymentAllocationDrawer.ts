@@ -26,6 +26,8 @@ export interface PaymentAllocationDrawerProps {
   context: PaymentAllocationContext
   canEdit: boolean
   hasActiveGrant: () => boolean
+  /** Historical management keeps read and active-to-inactive withdrawal only. */
+  withdrawOnly?: boolean
 }
 
 type DrawerEmit = {
@@ -127,16 +129,16 @@ export function usePaymentAllocationDrawer(props: PaymentAllocationDrawerProps, 
     error.value = ''
     try {
       if (props.context.side === 'source') {
-        const [view, page] = await Promise.all([
-          fetchPaymentAllocationSource(props.context.contractYear, props.context.executionLineId, abort.signal),
-          listPaymentAllocationTargets(props.context.contractYear, props.context.executionLineId, '', abort.signal),
-        ])
-        source.value = view
-        targets.value = page.items
+        source.value = await fetchPaymentAllocationSource(
+          props.context.contractYear, props.context.executionLineId, abort.signal,
+        )
+        targets.value = props.withdrawOnly ? [] : (await listPaymentAllocationTargets(
+          props.context.contractYear, props.context.executionLineId, '', abort.signal,
+        )).items
       } else {
         const view = await fetchPaymentAllocationTarget(props.context.budgetYear, props.context.detailId, abort.signal)
         target.value = view
-        sources.value = view.paymentStatusCode === 'PAID'
+        sources.value = !props.withdrawOnly && view.paymentStatusCode === 'PAID'
           ? (await listPaymentAllocationSources(props.context.budgetYear, props.context.detailId, abort.signal)).items
           : []
       }
@@ -182,7 +184,7 @@ export function usePaymentAllocationDrawer(props: PaymentAllocationDrawerProps, 
   }
 
   async function createFromSource(): Promise<void> {
-    if (props.context.side !== 'source' || saving.value || !props.canEdit || !requireGrant()) return
+    if (props.withdrawOnly || props.context.side !== 'source' || saving.value || !props.canEdit || !requireGrant()) return
     const selected = targets.value.find((item) => item.budgetContractDetailId === selectedTargetId.value)
     if (!selected) {
       mutationError.value = '请选择一个预算目标。'
@@ -204,7 +206,7 @@ export function usePaymentAllocationDrawer(props: PaymentAllocationDrawerProps, 
   }
 
   async function searchTargets(): Promise<void> {
-    if (props.context.side !== 'source' || candidateLoading.value) return
+    if (props.withdrawOnly || props.context.side !== 'source' || candidateLoading.value) return
     candidateLoading.value = true
     candidateError.value = ''
     try {
@@ -224,7 +226,7 @@ export function usePaymentAllocationDrawer(props: PaymentAllocationDrawerProps, 
   }
 
   async function createFromTarget(): Promise<void> {
-    if (props.context.side !== 'target' || !target.value || saving.value || !props.canEdit || !requireGrant()) return
+    if (props.withdrawOnly || props.context.side !== 'target' || !target.value || saving.value || !props.canEdit || !requireGrant()) return
     const selected = sources.value.find((item) => item.executionLineId === selectedSourceId.value)
     if (!selected) {
       mutationError.value = '请选择一笔已支付的合同付款。'
@@ -287,7 +289,7 @@ export function usePaymentAllocationDrawer(props: PaymentAllocationDrawerProps, 
 
   async function saveCorrection(): Promise<void> {
     const item = editing.value
-    if (!item || saving.value || !props.canEdit || !requireGrant()) return
+    if (props.withdrawOnly || !item || saving.value || !props.canEdit || !requireGrant()) return
     const cents = positiveCents(editAmount.value, '更正金额须大于 0，且最多保留两位小数。')
     if (cents == null) return
     await submit(item.budgetYear, editRequest(item, cents.toString(), item.active), () => {
@@ -297,7 +299,7 @@ export function usePaymentAllocationDrawer(props: PaymentAllocationDrawerProps, 
   }
 
   async function toggleAllocation(item: AllocationEdit, amountCents: string): Promise<void> {
-    if (saving.value || !props.canEdit || !requireGrant()) return
+    if (saving.value || !props.canEdit || (props.withdrawOnly && !item.active) || !requireGrant()) return
     await submit(item.budgetYear, editRequest(item, amountCents, !item.active), () => {
       editing.value = null
     })

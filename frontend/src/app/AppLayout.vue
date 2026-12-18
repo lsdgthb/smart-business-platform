@@ -7,6 +7,7 @@ import ImportJobsPage from '@/features/admin/ImportJobsPage.vue'
 import YearManagementPage from '@/features/admin/YearManagementPage.vue'
 import UserRoleManagementPage from '@/features/admin/UserRoleManagementPage.vue'
 import AuditPage from '@/features/admin/AuditPage.vue'
+import PaymentAllocationHistoryPage from '@/features/admin/PaymentAllocationHistoryPage.vue'
 import BudgetSheetPage from '@/features/budget/BudgetSheetPage.vue'
 import ContractSheetPage from '@/features/contract/ContractSheetPage.vue'
 import IncidentListPage from '@/features/incident/IncidentListPage.vue'
@@ -43,6 +44,7 @@ const activePage = computed<Component | null>(() => {
     case 'users': return UserRoleManagementPage
     case 'audit': return AuditPage
     case 'imports': return ImportJobsPage
+    case 'paymentAllocations': return PaymentAllocationHistoryPage
     default: return null
   }
 })
@@ -89,7 +91,7 @@ onErrorCaptured((error) => {
               v-for="item in navigation.management"
               :key="item.id"
               type="button"
-              :data-testid="`${item.id === 'years' ? 'year-management' : item.id === 'dictionaries' ? 'dictionary-management' : item.id === 'users' ? 'user-role-management' : item.id === 'audit' ? 'audit' : 'import-jobs'}-navigation`"
+              :data-testid="`${item.id === 'years' ? 'year-management' : item.id === 'dictionaries' ? 'dictionary-management' : item.id === 'users' ? 'user-role-management' : item.id === 'audit' ? 'audit' : item.id === 'paymentAllocations' ? 'payment-allocation-history' : 'import-jobs'}-navigation`"
               :aria-label="item.label"
               :aria-current="route.id === item.id ? 'page' : undefined"
               @click="navigate(item.id)"

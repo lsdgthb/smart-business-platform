@@ -114,7 +114,7 @@ class DictionaryYearIT {
         jdbcTemplate.update("DELETE FROM idempotency_record");
         jdbcTemplate.update("DELETE FROM dict_item WHERE type_code = 'BUDGET_STOCK_STATUS' AND code = 'CLOSE_RACE_PROBE'");
         jdbcTemplate.update("DELETE FROM dict_item WHERE type_code = 'BUDGET_STOCK_STATUS' AND code = 'IDEMP_DICT'");
-        jdbcTemplate.update("DELETE FROM fiscal_year WHERE fiscal_year <> 2026");
+        jdbcTemplate.update("DELETE FROM fiscal_year WHERE fiscal_year NOT IN (2025, 2026)");
         jdbcTemplate.update("UPDATE fiscal_year SET status = 'OPEN', version = 0 WHERE fiscal_year = 2026");
         jdbcTemplate.update("UPDATE dict_item SET active = TRUE WHERE type_code = 'BUDGET_STOCK_STATUS' AND code = 'STOCK_EXISTING'");
         insertUser(ADMIN_ID, ADMIN_USERNAME, Set.of("YEAR_MANAGE", "DICTIONARY_MANAGE"));

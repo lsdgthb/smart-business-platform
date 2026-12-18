@@ -59,17 +59,24 @@ async function editGridCell(page: Page, rowId: string, field: string, value: str
   await expect(input).toBeHidden()
 }
 
-async function editContractDialog(page: Page, rowId: string, field: string, label: string, value: string): Promise<void> {
+/**
+ * Contract cells all edit in place now: double click opens the sheet overlay control
+ * (date picker / dropdown / long text) instead of the old dialog.
+ */
+async function editContractCell(page: Page, rowId: string, field: string, value: string): Promise<void> {
   const cell = await visibleCell(page, rowId, field)
-  const button = cell.getByRole('button')
-  if (await button.count()) await button.first().click()
-  else await cell.dblclick()
-  const dialog = page.getByRole('dialog', { name: label })
-  await expect(dialog).toBeVisible()
-  if (await dialog.locator('select').count()) await dialog.locator('select').selectOption(value)
-  else await dialog.locator('input, textarea').first().fill(value)
-  await dialog.getByRole('button', { name: '确定' }).click()
-  await expect(dialog).toBeHidden()
+  await cell.dblclick()
+  const editor = page.locator('.merged-cell-editor')
+  await expect(editor).toBeVisible()
+  const select = editor.locator('select')
+  if (await select.count()) {
+    await select.selectOption(value)
+  } else {
+    const control = editor.locator('textarea, input').first()
+    await control.fill(value)
+    await control.press('Enter')
+  }
+  await expect(editor).toBeHidden()
 }
 
 async function pasteCell(page: Page, rowId: string, field: string, text: string): Promise<void> {
@@ -106,11 +113,11 @@ async function createPaidContract(page: Page): Promise<void> {
 
   let rowId = await rowIdForText(page, 'contractNumber', contractNumber)
   await editGridCell(page, rowId, 'totalAmountCents', '1000.00')
-  await editContractDialog(page, rowId, 'clausePayableAmount', '应付金额', '1000.00')
-  await editContractDialog(page, rowId, 'paymentState', '支付状态', 'PAID')
-  await editContractDialog(page, rowId, 'paymentDate', '支付日期', '2026-05-20')
-  await editContractDialog(page, rowId, 'taxIncluded', '支付金额（含税）', '1000.00')
-  await editContractDialog(page, rowId, 'taxExcluded', '不含税价', '900.00')
+  await editContractCell(page, rowId, 'clausePayableAmount', '1000.00')
+  await editContractCell(page, rowId, 'paymentState', 'PAID')
+  await editContractCell(page, rowId, 'paymentDate', '2026-05-20')
+  await editContractCell(page, rowId, 'taxIncluded', '1000.00')
+  await editContractCell(page, rowId, 'taxExcluded', '900.00')
   await page.getByTestId('sheet-save').click()
   await expect(page.getByTestId('sheet-dirty')).toContainText('已保存')
 

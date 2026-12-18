@@ -27,7 +27,7 @@ let overviewRequestGeneration = 0
 let detailRequestGeneration = 0
 let detailPageGeneration = 0
 const canView = computed(() => ['CONTRACT_VIEW', 'BUDGET_VIEW', 'INCIDENT_VIEW'].some((permission) => auth.currentUser?.permissions.includes(permission)))
-const metrics = computed(() => overview.value?.metrics ?? [])
+const metrics = computed(() => (overview.value?.metrics ?? []).filter((item) => item.metricId !== 'BUDGET_PROJECT_PAID'))
 const monthlyPaid = computed(() => metric('CONTRACT_PAID'))
 const categoryAmounts = computed(() => metric('BUDGET_ANNUAL_EXPECTED'))
 const quarterPlan = computed(() => metric('BUDGET_QUARTER_PLANNED'))

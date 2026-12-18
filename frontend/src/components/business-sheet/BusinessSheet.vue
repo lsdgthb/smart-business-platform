@@ -11,15 +11,18 @@ import SheetStatusBar from './SheetStatusBar.vue'
 import { businessSheetLocaleText } from './businessSheetLocale'
 import { observeGridSpanAccessibility } from './gridSpanAccessibility'
 import { parseAndValidateTsv, type PasteValidationError, type SheetCellUpdate, type SheetClipboardColumn } from './useGridClipboard'
+import { centerVisibleSpanningCellValues, visibleCenterOffset } from './viewportCenteredCell'
 import type { SheetConflict, SheetRow } from '@/stores/sheetDraft'
 import { formatCents } from '@/utils/money'
 
 ModuleRegistry.registerModules([AllCommunityModule])
 
 type GridRow = SheetRow & Record<string, unknown> & { sourceId?: string | null; rowEditable?: boolean }
-type PublicClipboardColumn = Omit<SheetClipboardColumn<GridRow>, 'field' | 'isEditable'> & {
+type PublicClipboardColumn = Omit<SheetClipboardColumn<GridRow>, 'field' | 'isEditable' | 'getValue' | 'getOptions'> & {
   field: string
   isEditable?: (row: never, rowIndex: number) => boolean
+  getValue?: (row: never) => unknown
+  getOptions?: (row: never) => Record<string, string>
 }
 
 const props = withDefaults(defineProps<{
@@ -32,6 +35,7 @@ const props = withDefaults(defineProps<{
   compactPinned?: string[]
   refreshOnModelColumns?: string[]
   keepGroupsOnSort?: boolean
+  rowHeight?: number
   /** Keep child/detail row ids in emitted updates instead of mapping every row to its aggregate root. */
   preserveRowIds?: boolean
   saveConfirmed?: boolean
@@ -54,6 +58,7 @@ const props = withDefaults(defineProps<{
   compactPinned: () => [],
   refreshOnModelColumns: () => [],
   keepGroupsOnSort: false,
+  rowHeight: 36,
   preserveRowIds: false,
   validationCount: 0,
   version: '',
@@ -78,7 +83,8 @@ const displayCount = ref(0)
 const gridApi = shallowRef<GridApi<GridRow>>()
 const gridHost = ref<HTMLElement>()
 let stopAccessibilityObserver: (() => void) | undefined
-const editorInput = ref<HTMLInputElement | HTMLSelectElement>()
+let viewportAlignmentFrame: number | undefined
+const editorInput = ref<HTMLElement>()
 const mergedEditor = shallowRef<{
   row: GridRow
   column: SheetClipboardColumn<GridRow>
@@ -90,6 +96,39 @@ const mergedEditor = shallowRef<{
 }>()
 const editorText = ref('')
 const editorPaused = ref(false)
+/** Options for a dropdown cell editor: year-scoped options first, then static dictionary values. */
+const editorChoices = computed<Array<{ code: string; label: string }>>(() => {
+  const editor = mergedEditor.value
+  if (!editor) return []
+  const options = editor.column.getOptions?.(editor.row)
+  if (options) return Object.entries(options).map(([code, label]) => ({ code, label }))
+  if (editor.column.enumOptions) return editor.column.enumOptions.map(({ value, label }) => ({ code: value, label }))
+  return (editor.column.dictionaryValues ?? []).map((code) => ({ code, label: code }))
+})
+/** Keeps the stored code visible while its year-scoped options are still loading. */
+const editorChoicesMissing = computed(() => !!mergedEditor.value && mergedEditor.value.column.kind === 'dictionary'
+  && editorText.value !== '' && !editorChoices.value.some((option) => option.code === editorText.value))
+/**
+ * Control rendered by the overlay editor. Only columns that opt into `inPlaceControl` get the
+ * kind-matched control; every other column keeps the plain single-line text box it always had
+ * (the budget sheet still relies on that default).
+ */
+const editorControl = computed<'text' | 'select' | 'textarea' | 'date' | 'money' | 'count'>(() => {
+  const column = mergedEditor.value?.column
+  if (!column?.inPlaceControl) return 'text'
+  if (column.kind === 'dictionary') return 'select'
+  if (column.multiline) return 'textarea'
+  if (column.kind === 'date') return 'date'
+  if (column.kind === 'money') return 'money'
+  if (column.kind === 'count') return 'count'
+  return 'text'
+})
+function focusEditor(): void {
+  const input = editorInput.value
+  if (!input) return
+  input.focus({ preventScroll: true })
+  if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) input.select()
+}
 function hasPendingEdit(): boolean {
   return !!mergedEditor.value && mergedEditor.value.text !== editorText.value
 }
@@ -119,6 +158,33 @@ defineExpose({
     }
     return cleared
   },
+  /** Opens the in-place editor for one cell, used right after a row is inserted programmatically. */
+  async beginEdit(rowId: string, column: string) {
+    const api = gridApi.value
+    const target = gridClipboardColumns.value.find((item) => item.field === column)
+    const node = api?.getRowNode(rowId)
+    const data = node?.data
+    if (!api || !target || target.readOnly || !data || node?.rowIndex == null) return
+    if (target.isEditable && !target.isEditable(data, node.rowIndex)) return
+    api.ensureIndexVisible(node.rowIndex)
+    api.ensureColumnVisible(column)
+    // The freshly inserted row may still be mid-render, so retry the lookup for a few frames.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
+      const anchor = [...(gridHost.value?.querySelectorAll<HTMLElement>('.ag-cell[col-id]') ?? [])].find((cell) =>
+        cell.getAttribute('col-id') === column && cell.closest('[row-id]')?.getAttribute('row-id') === rowId)
+      if (!anchor) continue
+      const rawValue = target.getValue ? target.getValue(data) : data[target.field]
+      const text = rawValue == null ? '' : target.kind === 'money' ? formatCents(BigInt(String(rawValue)), 'yuan') : String(rawValue)
+      editorText.value = text
+      const position = mergedEditorPosition(anchor, target)
+      if (!position) return
+      mergedEditor.value = { row: data, column: target, text, ...position }
+      await nextTick()
+      focusEditor()
+      return
+    }
+  },
 })
 const gridRows = computed(() => props.rows as GridRow[])
 const gridClipboardColumns = computed(() => props.clipboardColumns as unknown as SheetClipboardColumn<GridRow>[])
@@ -126,10 +192,6 @@ const gridEditable = computed(() => props.editable && !isMobile.value)
 function canAcceptEdit(): boolean {
   return gridEditable.value && props.hasActiveGrant()
 }
-// A calendar picker is safe to open only when an edit commit will actually be accepted;
-// otherwise the browser date dropdown would flash and be discarded the moment it loses focus.
-const dateKindInput = computed(() =>
-  !!mergedEditor.value && !mergedEditor.value.column.enumOptions && mergedEditor.value.column.kind === 'date' && props.hasActiveGrant())
 const defaultColumn: ColDef = {
   width: 120,
   minWidth: 50,
@@ -156,11 +218,13 @@ const effectiveColumnDefs = computed(() => props.columnDefs.map(withEditableGate
 
 function updateViewport(): void {
   isMobile.value = window.matchMedia?.('(max-width: 720px)')?.matches ?? false
+  requestViewportAlignment()
 }
 
 function refreshDisplay(event: ModelUpdatedEvent<GridRow>): void {
   displayCount.value = event.api.getDisplayedRowCount()
   event.api.refreshCells({ columns: ['displayRow', ...props.refreshOnModelColumns], force: true })
+  requestViewportAlignment()
 }
 
 function keepGroupsTogether({ nodes }: PostSortRowsParams<GridRow>): void {
@@ -194,12 +258,14 @@ function clearFilters(): void {
 onMounted(() => {
   updateViewport()
   window.addEventListener('resize', updateViewport)
-  window.addEventListener('scroll', commitOnPageScroll, true)
+  window.addEventListener('scroll', requestViewportAlignment, true)
   if (gridHost.value) stopAccessibilityObserver = observeGridSpanAccessibility(gridHost.value)
+  requestViewportAlignment()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateViewport)
-  window.removeEventListener('scroll', commitOnPageScroll, true)
+  window.removeEventListener('scroll', requestViewportAlignment, true)
+  if (viewportAlignmentFrame !== undefined) window.cancelAnimationFrame(viewportAlignmentFrame)
   stopAccessibilityObserver?.()
 })
 watch(gridEditable, (enabled) => {
@@ -229,9 +295,10 @@ function applyTsv(text: string, rows: GridRow[], columns: SheetClipboardColumn<G
   })))
 }
 
-function onCellEditRequest(event: { data?: GridRow; colDef?: { field?: string }; newValue?: unknown }): void {
+function onCellEditRequest(event: { data?: GridRow; colDef?: { colId?: string; field?: string }; newValue?: unknown }): void {
   if (!canAcceptEdit() || !event.data || event.data.sourceId === null || event.data.rowEditable === false) return
-  const column = gridClipboardColumns.value.find((item) => item.field === event.colDef?.field)
+  const columnId = event.colDef?.colId ?? event.colDef?.field
+  const column = gridClipboardColumns.value.find((item) => item.field === columnId)
   if (column) applyTsv(String(event.newValue ?? ''), [event.data], [column], 0)
 }
 
@@ -250,26 +317,44 @@ function closeMergedEditor(commit: boolean, restoreFocus = false): void {
   if (restoreFocus) editor.anchor.focus({ preventScroll: true })
 }
 
-function commitOnBodyScroll(): void {
-  if (editorInput.value && document.activeElement === editorInput.value) closeMergedEditor(true)
+function editorHeight(column: SheetClipboardColumn<GridRow>): number {
+  return column.inPlaceControl && column.multiline ? 68 : 34
 }
 
-function commitOnPageScroll(event: Event): void {
-  const target = event.target
-  if (target === document || target === window || (target instanceof HTMLElement && target.contains(gridHost.value ?? null))) {
-    commitOnBodyScroll()
-  }
-}
-
-function mergedEditorPosition(anchor: HTMLElement) {
+/** Position the editor in the centre of the part of a row-spanning cell currently on screen. */
+function mergedEditorPosition(anchor: HTMLElement, column: SheetClipboardColumn<GridRow>) {
+  if (!anchor.isConnected) return null
   const cell = anchor.getBoundingClientRect()
-  const bodyTop = anchor.closest('.ag-root')?.querySelector('.ag-body-viewport')?.getBoundingClientRect().top ?? 0
+  const viewport = anchor.closest('.ag-root')?.querySelector<HTMLElement>('.ag-body-viewport')?.getBoundingClientRect()
+  if (!viewport) return null
+  const offset = visibleCenterOffset(cell, viewport, editorHeight(column))
+  if (offset == null) return null
   return {
     anchor,
     left: cell.left,
-    top: Math.min(window.innerHeight - 38, Math.max(cell.top, bodyTop)),
+    top: cell.top + offset,
     width: cell.width,
   }
+}
+
+function repositionMergedEditor(): void {
+  const editor = mergedEditor.value
+  if (!editor) return
+  const position = mergedEditorPosition(editor.anchor, editor.column)
+  if (!position) {
+    closeMergedEditor(true)
+    return
+  }
+  mergedEditor.value = { ...editor, ...position }
+}
+
+function requestViewportAlignment(): void {
+  if (viewportAlignmentFrame !== undefined) return
+  viewportAlignmentFrame = window.requestAnimationFrame(() => {
+    viewportAlignmentFrame = undefined
+    if (gridHost.value) centerVisibleSpanningCellValues(gridHost.value)
+    repositionMergedEditor()
+  })
 }
 
 async function restoreMergedEditor(): Promise<void> {
@@ -287,10 +372,12 @@ async function restoreMergedEditor(): Promise<void> {
     cell.getAttribute('col-id') === editor.column.field
     && cell.closest('[row-id]')?.getAttribute('row-id') === editor.row.id)
   if (!anchor) return
-  mergedEditor.value = { ...editor, ...mergedEditorPosition(anchor) }
+  const position = mergedEditorPosition(anchor, editor.column)
+  if (!position) return
+  mergedEditor.value = { ...editor, ...position }
   editorPaused.value = false
   await nextTick()
-  editorInput.value?.focus({ preventScroll: true })
+  focusEditor()
 }
 
 function resumeAfterClearingFilters(): void {
@@ -301,25 +388,23 @@ function resumeAfterClearingFilters(): void {
 function openMergedEditor(event: CellDoubleClickedEvent<GridRow> | CellKeyDownEvent<GridRow> | CellClickedEvent<GridRow>): void {
   if (!event.data || !canAcceptEdit() || editorPaused.value || event.data.rowEditable === false || event.data.sourceId === null) return
   if (event.type === 'cellKeyDown' && (!(event.event instanceof KeyboardEvent) || event.event.key !== 'F2')) return
-  const column = gridClipboardColumns.value.find((item) => item.field === event.colDef.field)
+  // Editability is driven by the shared clipboard column list so every writable cell opens the same
+  // in-place control (text / money / date picker / dropdown / long text) as the paste path accepts.
+  const column = gridClipboardColumns.value.find((item) => item.field === event.column.getColId())
   const target = event.event?.target
   const anchor = target instanceof HTMLElement ? target.closest<HTMLElement>('.ag-cell') : null
   if (!column || column.readOnly || !anchor) return
   // Commit an in-progress text edit before switching cells so a click elsewhere never drops it.
   if (mergedEditor.value && hasPendingEdit()) closeMergedEditor(true)
-  const fieldEditable = typeof column.isEditable === 'function' ? column.isEditable(event.data, 0) : true
-  if (!fieldEditable) return
+  if (column.isEditable && !column.isEditable(event.data, event.node?.rowIndex ?? 0)) return
   event.event?.preventDefault()
-  const value = event.data[column.field]
-  const text = value == null ? ''
-    : column.enumOptions ? String(value)
-    : column.kind === 'money' ? formatCents(BigInt(String(value)), 'yuan') : String(value)
+  const rawValue = column.getValue ? column.getValue(event.data) : event.data[column.field]
+  const text = rawValue == null ? '' : column.kind === 'money' ? formatCents(BigInt(String(rawValue)), 'yuan') : String(rawValue)
   editorText.value = text
-  mergedEditor.value = { row: event.data, column, text, ...mergedEditorPosition(anchor) }
-  void nextTick(() => {
-    editorInput.value?.focus({ preventScroll: true })
-    if (editorInput.value instanceof HTMLInputElement) editorInput.value.select()
-  })
+  const position = mergedEditorPosition(anchor, column)
+  if (!position) return
+  mergedEditor.value = { row: event.data, column, text, ...position }
+  void nextTick(focusEditor)
 }
 
 function activateCell(event: CellDoubleClickedEvent<GridRow> | CellKeyDownEvent<GridRow>): void {
@@ -383,7 +468,7 @@ function onGridPaste(event: ClipboardEvent): void {
         :quick-filter-text="filterText"
         :get-row-id="(params) => params.data.id"
         :enable-cell-span="true"
-        :row-height="36"
+        :row-height="rowHeight"
         :header-height="40"
         :group-header-height="34"
         :locale-text="businessSheetLocaleText"
@@ -393,13 +478,13 @@ function onGridPaste(event: ClipboardEvent): void {
         :read-only-edit="true"
         :post-sort-rows="keepGroupsOnSort ? keepGroupsTogether : undefined"
         :suppress-click-edit="!gridEditable"
-        @grid-ready="gridApi = $event.api"
+        @grid-ready="gridApi = $event.api; requestViewportAlignment()"
         @model-updated="refreshDisplay"
         @cell-edit-request="onCellEditRequest"
         @cell-clicked="openMergedEditor"
         @cell-double-clicked="activateCell"
         @cell-key-down="activateCell"
-        @body-scroll="commitOnBodyScroll"
+        @body-scroll="requestViewportAlignment"
       />
     </div>
     <SheetStatusBar :dirty="dirty" :save-confirmed="saveConfirmed" :changed-rows="changedRows" :validation-count="validationCount" :version="version" :display-count="displayCount" />
@@ -414,19 +499,19 @@ function onGridPaste(event: ClipboardEvent): void {
         :style="{ top: mergedEditor.top + 'px', left: mergedEditor.left + 'px', width: mergedEditor.width + 'px' }"
         @submit.prevent="closeMergedEditor(true, true)" @keydown.esc.stop.prevent="closeMergedEditor(false, true)"
       >
-        <select v-if="mergedEditor.column.enumOptions" ref="editorInput" v-model="editorText"
-          :aria-label="mergedEditor.column.label" data-testid="merged-cell-select"
-          @change="closeMergedEditor(true, true)" @blur="closeMergedEditor(true)">
-          <option v-if="mergedEditor.column.nullable" value="">（空）</option>
-          <option v-for="item in mergedEditor.column.enumOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
+        <select v-if="editorControl === 'select'" ref="editorInput" v-model="editorText"
+          :aria-label="mergedEditor.column.label" @change="closeMergedEditor(true, true)" @blur="closeMergedEditor(true)">
+          <option value=""></option>
+          <option v-if="editorChoicesMissing" :value="editorText">{{ editorText }}</option>
+          <option v-for="option in editorChoices" :key="option.code" :value="option.code">{{ option.label }}</option>
         </select>
-        <input v-else-if="dateKindInput" ref="editorInput" v-model="editorText" type="date"
-          :aria-label="mergedEditor.column.label" data-testid="merged-cell-date"
-          @change="closeMergedEditor(true, true)" @blur="closeMergedEditor(true)"
-        />
+        <textarea v-else-if="editorControl === 'textarea'" ref="editorInput" v-model="editorText"
+          :aria-label="mergedEditor.column.label" rows="3" @blur="closeMergedEditor(true)" />
         <input v-else ref="editorInput" v-model="editorText" :aria-label="mergedEditor.column.label"
-          :inputmode="mergedEditor.column.kind === 'money' ? 'decimal' : undefined"
-          @change="closeMergedEditor(true, true)" @blur="closeMergedEditor(true)"
+          :type="editorControl === 'date' ? 'date' : 'text'"
+          :inputmode="editorControl === 'money' ? 'decimal' : editorControl === 'count' ? 'numeric' : undefined"
+          @change="closeMergedEditor(true, true)"
+          @blur="closeMergedEditor(true)"
         />
       </form>
     </Teleport>
@@ -456,8 +541,14 @@ function onGridPaste(event: ClipboardEvent): void {
 .business-grid :deep(.sheet-secondary) { color: #315c49; background: #eff7f2; }
 .business-grid :deep(.sheet-amount) { text-align: right; font-variant-numeric: tabular-nums; }
 .business-grid :deep(.sheet-formula) { color: #244f91; background: #f3f7ff; font-weight: 700; }
+.business-grid :deep(.ag-spanned-cell.sheet-viewport-centered-cell) { padding-top: var(--sheet-visible-center-offset, 0); }
+.business-grid :deep(.ag-spanned-cell.sheet-viewport-centered-cell.sheet-group) { align-items: flex-start; }
+.business-grid :deep(.ag-spanned-cell .sheet-viewport-centered-content) { display: flex; align-items: center; min-height: 34px; transform: translateY(var(--sheet-visible-center-offset, 0)); }
+.business-grid :deep(.ag-spanned-cell.sheet-amount .sheet-viewport-centered-content) { justify-content: flex-end; }
+.business-grid :deep(.ag-spanned-cell.sheet-sequence .sheet-viewport-centered-content), .business-grid :deep(.ag-spanned-cell.sheet-group .sheet-viewport-centered-content) { justify-content: center; width: 100%; }
 .merged-cell-editor { position: fixed; z-index: 15; padding: 1px; background: #fff; }
-.merged-cell-editor input, .merged-cell-editor select { width: 100%; height: 34px; padding: 4px 7px; border: 1px solid var(--platform-blue); border-radius: 3px; outline-offset: -2px; font: inherit; background: #fff; }
+.merged-cell-editor input, .merged-cell-editor select, .merged-cell-editor textarea { width: 100%; height: 34px; padding: 4px 7px; border: 1px solid var(--platform-blue); border-radius: 3px; outline-offset: -2px; font: inherit; color: inherit; background: #fff; text-align: left; }
+.merged-cell-editor textarea { height: 68px; resize: vertical; }
 .pending-editor { display: flex; align-items: center; gap: 8px; padding: 0 12px 9px; color: var(--platform-muted); font-size: 12px; }
 @media (max-width: 720px) { .business-grid { height: max(380px, calc(100dvh - 425px)); } }
 </style>

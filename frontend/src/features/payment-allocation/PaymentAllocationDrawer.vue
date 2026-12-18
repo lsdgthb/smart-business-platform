@@ -21,8 +21,8 @@ const {
     <aside ref="drawer" class="allocation-drawer" role="dialog" aria-modal="true" aria-labelledby="payment-allocation-title">
       <header class="allocation-header">
         <div>
-          <p class="allocation-eyebrow">真实支付</p>
-          <h2 id="payment-allocation-title">支付分摊</h2>
+          <p class="allocation-eyebrow">{{ withdrawOnly ? '历史数据管理' : '真实支付' }}</p>
+          <h2 id="payment-allocation-title">{{ withdrawOnly ? '历史支付分摊' : '支付分摊' }}</h2>
         </div>
         <button ref="closeButton" type="button" class="platform-button" @click="close">关闭</button>
       </header>
@@ -49,13 +49,15 @@ const {
             <article v-for="item in source.allocations" :key="item.id" class="allocation-row">
               <div><strong>{{ item.targetProjectName }}</strong><p>{{ item.budgetFiscalYear }} 年预算 · {{ item.targetContractNumber }} {{ item.targetContractName }}</p></div>
               <div class="allocation-amount">{{ money(item.allocationAmountCents) }}<small>{{ item.active ? '有效' : '已停用' }} · 版本 {{ item.version }}</small>
-                <button v-if="canEdit" type="button" class="allocation-link" :data-testid="`allocation-correct-${item.id}`" @click="beginSourceCorrection(item)">更正</button>
-                <button v-if="canEdit" type="button" class="allocation-link" :data-testid="`allocation-toggle-${item.id}`" :disabled="saving" @click="toggleAllocation(sourceEdit(item), item.allocationAmountCents)">{{ item.active ? '停用' : '恢复' }}</button>
+                <button v-if="canEdit && !withdrawOnly" type="button" class="allocation-link" :data-testid="`allocation-correct-${item.id}`" @click="beginSourceCorrection(item)">更正</button>
+                <button v-if="canEdit && (!withdrawOnly || item.active)" type="button" class="allocation-link"
+                  :data-testid="withdrawOnly ? `allocation-withdraw-${item.id}` : `allocation-toggle-${item.id}`"
+                  :disabled="saving" @click="toggleAllocation(sourceEdit(item), item.allocationAmountCents)">{{ withdrawOnly ? '撤回' : item.active ? '停用' : '恢复' }}</button>
               </div>
             </article>
           </div>
           <p v-else class="sheet-message" role="status">这笔付款尚未分摊。</p>
-          <form v-if="editing" class="allocation-form allocation-edit" @submit.prevent="saveCorrection">
+          <form v-if="editing && !withdrawOnly" class="allocation-form allocation-edit" @submit.prevent="saveCorrection">
             <strong>更正：{{ editing.label }}</strong>
             <label for="allocation-edit-amount">分摊金额（元）</label>
             <div class="allocation-form-row">
@@ -67,7 +69,7 @@ const {
           </form>
         </section>
 
-        <section class="allocation-section" aria-labelledby="allocation-candidates-title">
+        <section v-if="!withdrawOnly" class="allocation-section" aria-labelledby="allocation-candidates-title">
           <h3 id="allocation-candidates-title">选择预算目标</h3>
           <form class="allocation-search" role="search" @submit.prevent="searchTargets">
             <label class="visually-hidden" for="allocation-target-search">搜索项目、合同编号或合同名称</label>
@@ -116,13 +118,15 @@ const {
                 <p>{{ item.actualPaymentDate }} · 支付 {{ money(item.sourcePaymentAmountCents) }} · 待分摊 {{ money(item.sourceRemainingUnallocatedCents) }}</p>
               </div>
               <div class="allocation-amount">{{ money(item.allocationAmountCents) }}<small>{{ item.active ? '有效' : '已停用' }} · 版本 {{ item.version }}</small>
-                <button v-if="canEdit" type="button" class="allocation-link" :data-testid="`allocation-correct-${item.id}`" @click="beginTargetCorrection(item)">更正</button>
-                <button v-if="canEdit" type="button" class="allocation-link" :data-testid="`allocation-toggle-${item.id}`" :disabled="saving" @click="toggleAllocation(targetEdit(item), item.allocationAmountCents)">{{ item.active ? '停用' : '恢复' }}</button>
+                <button v-if="canEdit && !withdrawOnly" type="button" class="allocation-link" :data-testid="`allocation-correct-${item.id}`" @click="beginTargetCorrection(item)">更正</button>
+                <button v-if="canEdit && (!withdrawOnly || item.active)" type="button" class="allocation-link"
+                  :data-testid="withdrawOnly ? `allocation-withdraw-${item.id}` : `allocation-toggle-${item.id}`"
+                  :disabled="saving" @click="toggleAllocation(targetEdit(item), item.allocationAmountCents)">{{ withdrawOnly ? '撤回' : item.active ? '停用' : '恢复' }}</button>
               </div>
             </article>
           </div>
           <p v-else class="sheet-message" role="status">这条预算明细尚未收到支付分摊。</p>
-          <form v-if="editing" class="allocation-form allocation-edit" @submit.prevent="saveCorrection">
+          <form v-if="editing && !withdrawOnly" class="allocation-form allocation-edit" @submit.prevent="saveCorrection">
             <strong>更正：{{ editing.label }}</strong>
             <label for="allocation-target-edit-amount">分摊金额（元）</label>
             <div class="allocation-form-row">
@@ -134,7 +138,7 @@ const {
           </form>
         </section>
 
-        <section v-if="target.paymentStatusCode === 'PAID'" class="allocation-section" aria-labelledby="allocation-candidates-title">
+        <section v-if="!withdrawOnly && target.paymentStatusCode === 'PAID'" class="allocation-section" aria-labelledby="allocation-candidates-title">
           <h3 id="allocation-candidates-title">选择付款来源</h3>
           <div v-if="sources.length" data-testid="allocation-candidates" class="allocation-list">
             <label v-for="item in sources" :key="item.executionLineId" class="allocation-row is-option">
@@ -156,7 +160,7 @@ const {
             <p v-if="mutationError" class="sheet-message is-error" role="alert">{{ mutationError }}</p>
           </form>
         </section>
-        <section v-else data-testid="allocation-accrued-note" class="allocation-section" aria-labelledby="allocation-accrued-title">
+        <section v-else-if="!withdrawOnly" data-testid="allocation-accrued-note" class="allocation-section" aria-labelledby="allocation-accrued-title">
           <h3 id="allocation-accrued-title">不可分摊</h3>
           <p class="sheet-message is-warning" role="status">已计提金额不能作为现金付款进行分摊；登记真实付款后再处理支付分摊。</p>
         </section>

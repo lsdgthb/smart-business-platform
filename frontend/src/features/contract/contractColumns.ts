@@ -68,9 +68,7 @@ type ContractActions = {
   removeContract: (id: string) => void
   removeClause: (id: string, clauseId: string) => void
   edit: (row: ContractGridRow, column: ContractColumnKey) => void
-  canEdit: () => boolean
-  openAllocation: (row: ContractGridRow) => void
-  canViewAllocation: () => boolean
+  canShowActions: () => boolean
 }
 
 function button(container: HTMLElement, label: string, action: () => void, className = 'contract-cell-link'): void {
@@ -87,13 +85,10 @@ function actionRenderer({ data, node, api }: ICellRendererParams<ContractGridRow
   const wrap = document.createElement('div')
   wrap.className = 'contract-row-actions'
   if (!data || !actions) return wrap
-  if (actions.canViewAllocation() && data.execution?.paymentStatus === 'PAID') {
-    button(wrap, '支付分摊', () => actions.openAllocation(data))
-  }
-  if (!actions.canEdit() || !data.rowEditable) return wrap
+  if (!actions.canShowActions()) return wrap
   const previous = node.rowIndex == null ? undefined : api.getDisplayedRowAtIndex(node.rowIndex - 1)?.data
   if (previous?.sourceId !== data.sourceId) {
-    button(wrap, '＋新增支付条款', () => actions.add(data.sourceId))
+    button(wrap, '＋新增支付条款', () => actions.add(data.sourceId), 'contract-cell-link is-add')
     button(wrap, '删除合同', () => actions.removeContract(data.sourceId), 'contract-cell-link is-danger')
   }
   if (data.execution) button(wrap, '删除本条款', () => actions.removeClause(data.sourceId, data.execution!.id))
@@ -123,12 +118,12 @@ export function buildContractColumnDefs(actions?: ContractActions): ContractColu
         return value == null ? '' : formatYuanAmount(String(value))
       }
     }
-    if (actions && (input.kind === 'multiline' || input.kind === 'department' || input.kind === 'select')) {
+    if (actions && input.kind === 'department') {
       column.cellRenderer = ({ data, value }: ICellRendererParams<ContractGridRow>) => {
         const cell = document.createElement('span')
         cell.className = 'contract-cell-control'
-        if (data && (input.kind === 'department' || value || (data.rowEditable && actions.canEdit() && (input.area !== 'clause' || data.execution)))) {
-          const label = String(value || (input.kind === 'department' ? '选择部门' : input.kind === 'select' ? '请选择' : '填写'))
+        if (data) {
+          const label = String(value || '选择部门')
           button(cell, label, () => actions.edit(data, key))
         }
         return cell
@@ -166,7 +161,7 @@ export function buildContractColumnDefs(actions?: ContractActions): ContractColu
     { headerName: '采购分类', children: [dictionary('procurementMajorCode', 125), dictionary('procurementMinorCode', 125)] },
     dictionary('procurementFiveCode', 175),
     { headerName: '非现场监管报表', children: [dictionary('tb1Code', 155), dictionary('tb2Code', 150), dictionary('tb3Code', 145)] },
-    { colId: 'actions', headerName: '操作', width: 190, cellRenderer: (params: ICellRendererParams<ContractGridRow>) => actionRenderer(params, actions) },
+    { colId: 'actions', headerName: '操作', width: 170, cellRenderer: (params: ICellRendererParams<ContractGridRow>) => actionRenderer(params, actions) },
   ]
 }
 

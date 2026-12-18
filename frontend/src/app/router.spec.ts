@@ -28,6 +28,12 @@ describe('application navigation', () => {
     expect(navigation.management.map((item) => item.id)).not.toContain('dictionaries')
   })
 
+  it('exposes historical payment allocation management only to platform administrators', () => {
+    expect(visibleNavigation(['IAM_ADMIN']).management.map((item) => item.id)).toContain('paymentAllocations')
+    expect(visibleNavigation(['BUDGET_VIEW', 'BUDGET_EDIT', 'CONTRACT_VIEW']).management.map((item) => item.id))
+      .not.toContain('paymentAllocations')
+  })
+
   it('cancels in-app navigation when the user declines to discard an unsaved draft', () => {
     const router = createApplicationRouter()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
