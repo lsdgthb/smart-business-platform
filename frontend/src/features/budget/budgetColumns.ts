@@ -84,16 +84,16 @@ export const IT_CATEGORY_LABELS: Record<string, string> = {
 export const STOCK_STATUS_LABELS: Record<string, string> = { STOCK_EXISTING: '存量', STOCK_NEW: '新增' }
 export const BUSINESS_GROUP_NAMES = ['数字租赁组', 'AI应用组', '数据组', '应用运维组', 'pmo组', '保障组']
 export const PAYMENT_STATUS_LABELS: Record<string, string> = { PAID: '已支付', ACCRUED: '已计提' }
-/** 信息科技投入下拉选项（存中文文本，与监管口径一致）。 */
+/** 信息科技投入下拉选项（存中文文本）。 */
 export const TECH_INVESTMENT_OPTIONS = [
-  '1-本年度基础设施建设投入',
-  '2-本年度电子设备采购投入',
-  '3-本年度软件采购投入',
-  '4-本年度系统开发项目投入',
-  '5-本年度系统运维投入',
-  '6-本年度信息科技咨询投入',
-  '7-本年度信息科技人力资源费用',
-  '8-本年度其他投入',
+  '1-基础设施建设投入',
+  '2-电子设备采购投入',
+  '3-软件采购投入',
+  '4-系统开发项目投入',
+  '5-系统运维投入',
+  '6-信息科技咨询投入',
+  '7-信息科技人力资源费用',
+  '8-其他投入',
 ] as const
 export const enumOptions = (labels: Record<string, string>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }))
