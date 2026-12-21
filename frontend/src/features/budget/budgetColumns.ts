@@ -84,7 +84,7 @@ export const IT_CATEGORY_LABELS: Record<string, string> = {
 export const STOCK_STATUS_LABELS: Record<string, string> = { STOCK_EXISTING: '存量', STOCK_NEW: '新增' }
 export const BUSINESS_GROUP_NAMES = ['数字租赁组', 'AI应用组', '数据组', '应用运维组', 'pmo组', '保障组']
 export const PAYMENT_STATUS_LABELS: Record<string, string> = { PAID: '已支付', ACCRUED: '已计提' }
-/** 信息科技投入分类（直接存文本，与监管口径一致）。 */
+/** 信息科技投入下拉选项（存中文文本，与监管口径一致）。 */
 export const TECH_INVESTMENT_OPTIONS = [
   '1-本年度基础设施建设投入',
   '2-本年度电子设备采购投入',
@@ -183,10 +183,7 @@ export const budgetDetailColumnDefs: DetailColumn[] = [
     cellClass: 'sheet-group sheet-project',
   },
   { ...editableProject, field: 'projectContent', headerName: '项目内容', width: 170 },
-  {
-    ...editableProject, field: 'techInvestmentType', headerName: '信息科技投入', width: 190,
-    cellEditor: 'agSelectCellEditor', cellEditorParams: { values: TECH_INVESTMENT_OPTIONS },
-  },
+  { ...editableProject, field: 'techInvestmentType', headerName: '信息科技投入', width: 190 },
   {
     ...editableProject, field: 'businessGroupName', headerName: '组别', width: 118,
     cellEditor: 'agSelectCellEditor', cellEditorParams: { values: BUSINESS_GROUP_NAMES },

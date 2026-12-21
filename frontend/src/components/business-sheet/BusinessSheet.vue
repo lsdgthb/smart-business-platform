@@ -116,7 +116,7 @@ const editorChoicesMissing = computed(() => !!mergedEditor.value && mergedEditor
 const editorControl = computed<'text' | 'select' | 'textarea' | 'date' | 'money' | 'count'>(() => {
   const column = mergedEditor.value?.column
   if (!column?.inPlaceControl) return 'text'
-  if (column.kind === 'dictionary') return 'select'
+  if (column.enumOptions?.length || column.kind === 'dictionary') return 'select'
   if (column.multiline) return 'textarea'
   if (column.kind === 'date') return 'date'
   if (column.kind === 'money') return 'money'

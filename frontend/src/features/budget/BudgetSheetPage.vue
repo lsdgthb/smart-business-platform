@@ -137,7 +137,7 @@ const clipboardColumns: SheetClipboardColumn<BudgetDetailGridRow>[] = [
   { field: 'techInvestmentType', label: '信息科技投入', kind: 'text', nullable: true, projectScoped: true,
     inPlaceControl: true, enumOptions: TECH_INVESTMENT_OPTIONS.map((name) => ({ value: name, label: name })) },
   { field: 'businessGroupName', label: '组别', kind: 'text', nullable: true, projectScoped: true,
-    enumOptions: BUSINESS_GROUP_NAMES.map((name) => ({ value: name, label: name })) },
+    inPlaceControl: true, enumOptions: BUSINESS_GROUP_NAMES.map((name) => ({ value: name, label: name })) },
   { field: 'ownerName', label: '负责人', kind: 'text', nullable: true, projectScoped: true },
   { field: 'stockStatusCode', label: '存量/新增', kind: 'dictionary', nullable: true, projectScoped: true,
     dictionaryValues: Object.keys(STOCK_STATUS_LABELS), enumOptions: enumOptions(STOCK_STATUS_LABELS), inPlaceControl: true },
