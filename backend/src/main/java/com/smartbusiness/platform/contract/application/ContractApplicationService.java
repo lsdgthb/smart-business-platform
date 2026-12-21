@@ -483,6 +483,7 @@ public class ContractApplicationService implements PaymentAllocationSource {
         values.put("clauseAccrualStatus", clause.accrualStatus() == null ? null : clause.accrualStatus().name());
         values.put("clauseAccrualDate", clause.accrualDate());
         values.put("clauseAccrualAmountCents", nullableMoney(clause.accrualAmountCents()));
+        values.put("clauseAccrualTaxAmountCents", nullableMoney(clause.accrualTaxAmountCents()));
         values.put("clausePaymentStatus", clause.paymentStatus() == null ? null : clause.paymentStatus().name());
         values.put("clausePaymentDate", clause.paymentDate());
         contractMapper.updateClauseTerms(values);
@@ -529,12 +530,8 @@ public class ContractApplicationService implements PaymentAllocationSource {
         values.put("currentYearAccrualCents", nullableMoney(command.currentYearAccrualCents()));
         values.put("currentYearBudgetCents", nullableMoney(command.currentYearBudgetCents()));
         values.put("writeOffAmountCents", nullableMoney(command.writeOffAmountCents()));
-        values.put("procurementMajorCode", command.procurementMajorCode());
-        values.put("procurementMinorCode", command.procurementMinorCode());
-        values.put("procurementFiveCode", command.procurementFiveCode());
-        values.put("tb1Code", command.tb1Code());
-        values.put("tb2Code", command.tb2Code());
-        values.put("tb3Code", command.tb3Code());
+        values.put("itDomainCategory", command.itDomainCategory());
+        values.put("techInvestmentType", command.techInvestmentType());
         values.put("departmentId", uuid(command.departmentId()));
         values.put("businessGroupId", uuid(command.businessGroupId()));
         values.put("ownerId", uuid(command.ownerId()));
@@ -567,12 +564,6 @@ public class ContractApplicationService implements PaymentAllocationSource {
         requireChangedDictionary(command.autoRenewCode(), "CONTRACT_AUTO_RENEW", year, before, "auto_renew_code");
         requireChangedDictionary(command.exposureCode(), "CONTRACT_EXPOSURE", year, before, "exposure_code");
         requireChangedDictionary(command.accrualStatusCode(), "CONTRACT_ACCRUAL_STATUS", year, before, "accrual_status_code");
-        requireChangedDictionary(command.procurementMajorCode(), "CONTRACT_PROCUREMENT_MAJOR", year, before, "procurement_major_code");
-        requireChangedDictionary(command.procurementMinorCode(), "CONTRACT_PROCUREMENT_MINOR", year, before, "procurement_minor_code");
-        requireChangedDictionary(command.procurementFiveCode(), "CONTRACT_PROCUREMENT_FIVE", year, before, "procurement_five_code");
-        requireChangedDictionary(command.tb1Code(), "CONTRACT_TB1", year, before, "tb1_code");
-        requireChangedDictionary(command.tb2Code(), "CONTRACT_TB2", year, before, "tb2_code");
-        requireChangedDictionary(command.tb3Code(), "CONTRACT_TB3", year, before, "tb3_code");
         for (ContractExecutionLineCommand line : command.executionLines()) {
             if (line.clause() == null) requireDictionary(line.paymentStageCode(), "CONTRACT_PAYMENT_STAGE", year);
         }
@@ -611,9 +602,9 @@ public class ContractApplicationService implements PaymentAllocationSource {
                 cents(row, "total_amount_cents"), cents(row, "payable_amount_cents"), stringValue(row, "archive_status_code"),
                 stringValue(row, "contract_status_code"), stringValue(row, "auto_renew_code"), stringValue(row, "exposure_code"),
                 stringValue(row, "accrual_status_code"), cents(row, "last_year_accrual_cents"), cents(row, "current_year_accrual_cents"),
-                cents(row, "current_year_budget_cents"), cents(row, "write_off_amount_cents"), stringValue(row, "procurement_major_code"),
-                stringValue(row, "procurement_minor_code"), stringValue(row, "procurement_five_code"), stringValue(row, "tb1_code"),
-                stringValue(row, "tb2_code"), stringValue(row, "tb3_code"), uuidValue(row, "department_id"), uuidValue(row, "business_group_id"),
+                cents(row, "current_year_budget_cents"), cents(row, "write_off_amount_cents"),
+                stringValue(row, "it_domain_category"), stringValue(row, "tech_investment_type"),
+                uuidValue(row, "department_id"), uuidValue(row, "business_group_id"),
                 uuidValue(row, "owner_id"), linesByContract.getOrDefault(stringValue(row, "id"), List.of()),
                 referencesByContract.getOrDefault(stringValue(row, "id"), ContractReferenceCounts.none()),
                 stringValue(row, "group_serial"), toMainDetails(row), legacyFinancialReview(row))).toList();
@@ -648,10 +639,14 @@ public class ContractApplicationService implements PaymentAllocationSource {
                 ? ContractClauseTerms.ClausePaymentStatus.valueOf(clauseStatus)
                 : legacyStatus == PaymentStatus.PAID ? ContractClauseTerms.ClausePaymentStatus.PAID : null;
         LocalDate clauseDate = localDate(row, "clause_payment_date");
+        MoneyCents accrualAmount = cents(row, "accrual_amount_cents");
+        MoneyCents accrualTax = cents(row, "accrual_tax_amount_cents");
+        MoneyCents accrualExcludingTax = accrualAmount == null ? null
+                : MoneyCents.of(accrualAmount.value() - (accrualTax == null ? 0 : accrualTax.value()));
         ContractClauseTerms clause = new ContractClauseTerms(stringValue(row, "payment_clause_text"),
                 cents(row, "payable_amount_cents"), accrualStatus == null ? null : ContractClauseTerms.AccrualStatus.valueOf(accrualStatus),
-                localDate(row, "accrual_date"), cents(row, "accrual_amount_cents"), status,
-                clauseDate == null && clauseStatus == null ? actualDate : clauseDate);
+                localDate(row, "accrual_date"), accrualAmount, status,
+                clauseDate == null && clauseStatus == null ? actualDate : clauseDate, accrualTax, accrualExcludingTax);
         String calculatedTax = inclusive == null || exclusive == null ? null
                 : Long.toString(inclusive.value() - exclusive.value());
         return new ContractExecutionLine(UUID.fromString(stringValue(row, "id")), longValue(row, "version"), intValue(row, "sort_order"),

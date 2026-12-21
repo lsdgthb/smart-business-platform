@@ -7,7 +7,7 @@ public record ContractFilter(Field field, Operator operator, List<String> values
 
     public enum Field {
         YEAR, CONTRACT_NUMBER, NAME, ACTIVE, CONTRACT_STATUS, ARCHIVE_STATUS, EXPIRATION_DATE,
-        PROCUREMENT_MAJOR, PROCUREMENT_MINOR, PROCUREMENT_FIVE, TB1, TB2, TB3
+        IT_DOMAIN_CATEGORY, TECH_INVESTMENT_TYPE
     }
 
     public enum Operator { EQ, IN, CONTAINS }

@@ -3,7 +3,7 @@ import type { ColDef, ColGroupDef, ICellRendererParams, SpanRowsParams, ValueFor
 import MoneyCellEditor from '@/components/business-sheet/MoneyCellEditor.vue'
 import ContractColumnFilter from './ContractColumnFilter.vue'
 import { formatYuanAmount } from '@/utils/money'
-import { accrualStates, calculateInputTax, editFieldValue, paymentStates, type ContractEditField, type ContractGridRow } from './contractRows'
+import { accrualStates, accrualExcludedCents, editFieldValue, IT_DOMAIN_OPTIONS, paymentStates, taxExcludedCents, TECH_INVESTMENT_OPTIONS, type ContractEditField, type ContractGridRow } from './contractRows'
 
 type Column = ColDef<ContractGridRow>
 type ContractColumn = Column | ColGroupDef<ContractGridRow>
@@ -37,11 +37,12 @@ export const editFields = {
   clausePayableAmount: { area: 'clause', field: 'payableAmountCents', label: '应付金额', kind: 'money' },
   accrualStatus: { area: 'clause', field: 'accrualStatus', label: '已计提状态', kind: 'select', choices: accrualStates },
   accrualDate: { area: 'clause', field: 'accrualDate', label: '计提时间', kind: 'date' },
-  accrualAmount: { area: 'clause', field: 'accrualAmountCents', label: '计提金额', kind: 'money' },
+  accrualAmount: { area: 'clause', field: 'accrualAmountCents', label: '计提金额（含税）', kind: 'money' },
+  accrualTax: { area: 'clause', field: 'accrualTaxAmountCents', label: '税额', kind: 'money' },
   paymentState: { area: 'clause', field: 'paymentStatus', label: '支付状态', kind: 'select', choices: paymentStates },
   paymentDate: { area: 'clause', field: 'paymentDate', label: '支付日期', kind: 'date' },
   taxIncluded: { area: 'line', field: 'taxIncludedAmountCents', label: '支付金额（含税）', kind: 'money' },
-  taxExcluded: { area: 'line', field: 'taxExcludedAmountCents', label: '不含税价', kind: 'money' },
+  taxAmount: { area: 'line', field: 'inputTaxAmountCents', label: '税额', kind: 'money' },
   handler: { area: 'details', field: 'handlerName', label: '经办人', kind: 'text' },
   signatory: { area: 'details', field: 'signatoryName', label: '合同签署人', kind: 'text' },
   autoRenewCode: { area: 'root', field: 'autoRenewCode', label: '是否自动续签', kind: 'select' },
@@ -54,14 +55,16 @@ export const editFields = {
   requestDepartment: { area: 'details', field: 'requestDepartmentId', label: '请购部门', kind: 'department' },
   costDepartment: { area: 'details', field: 'costDepartmentId', label: '费用归口部门', kind: 'department' },
   remark: { area: 'details', field: 'remarks', label: '备注', kind: 'multiline' },
-  procurementMajorCode: { area: 'root', field: 'procurementMajorCode', label: '大类', kind: 'select' },
-  procurementMinorCode: { area: 'root', field: 'procurementMinorCode', label: '小类', kind: 'select' },
-  procurementFiveCode: { area: 'root', field: 'procurementFiveCode', label: '“十四五”分类', kind: 'select' },
-  tb1Code: { area: 'root', field: 'tb1Code', label: 'T-B-1（1）', kind: 'select' },
-  tb2Code: { area: 'root', field: 'tb2Code', label: 'T-B-1（2）', kind: 'select' },
-  tb3Code: { area: 'root', field: 'tb3Code', label: 'T-B-1（3）', kind: 'select' },
+  itDomainCategory: { area: 'root', field: 'itDomainCategory', label: '领域分类', kind: 'text' },
+  techInvestmentType: { area: 'root', field: 'techInvestmentType', label: '信息科技投入', kind: 'text' },
 } satisfies Record<string, ContractEditField>
 export type ContractColumnKey = keyof typeof editFields
+
+/** 文本型下拉字段的可选项（由叠加编辑器渲染为 <select>，存中文文本）。 */
+export const contractTextDropdownOptions: Partial<Record<ContractColumnKey, readonly string[]>> = {
+  itDomainCategory: IT_DOMAIN_OPTIONS,
+  techInvestmentType: TECH_INVESTMENT_OPTIONS,
+}
 
 type ContractActions = {
   add: (id: string) => void
@@ -145,12 +148,19 @@ export function buildContractColumnDefs(actions?: ContractActions): ContractColu
       filterValueGetter: ({ data }) => data?.totalAmountCents == null ? '' : formatYuanAmount(data.totalAmountCents) },
     { headerName: '合同付款约定', children: [fieldColumn('paymentClause', 220)] },
     fieldColumn('clausePayableAmount', 115), fieldColumn('accrualStatus', 115), fieldColumn('accrualDate', 105),
-    fieldColumn('accrualAmount', 115), fieldColumn('paymentState'), fieldColumn('paymentDate'),
-    fieldColumn('taxIncluded', 125), fieldColumn('taxExcluded', 115),
-    { ...textFilter, ...amount, colId: 'inputTax', headerName: '进项税额', cellClass: 'sheet-amount sheet-formula',
-      valueGetter: ({ data }) => calculateInputTax(data?.execution ?? null),
+    fieldColumn('accrualAmount', 135), fieldColumn('accrualTax', 105),
+    { ...textFilter, ...amount, colId: 'accrualExcluded', headerName: '计提金额（不含税）', width: 145,
+      cellClass: 'sheet-amount sheet-formula', valueGetter: ({ data }) => accrualExcludedCents(data?.execution ?? null),
       filterValueGetter: ({ data }) => {
-        const value = calculateInputTax(data?.execution ?? null)
+        const value = accrualExcludedCents(data?.execution ?? null)
+        return value == null ? '' : formatYuanAmount(value)
+      } },
+    fieldColumn('paymentState'), fieldColumn('paymentDate'),
+    fieldColumn('taxIncluded', 135), fieldColumn('taxAmount', 105),
+    { ...textFilter, ...amount, colId: 'taxExcludedComputed', headerName: '支付金额（不含税）', width: 145,
+      cellClass: 'sheet-amount sheet-formula', valueGetter: ({ data }) => taxExcludedCents(data?.execution ?? null),
+      filterValueGetter: ({ data }) => {
+        const value = taxExcludedCents(data?.execution ?? null)
         return value == null ? '' : formatYuanAmount(value)
       } },
     { ...group, field: 'expirationDate', headerName: '合同到期时间', width: 125, editable: true, filterParams: { dateRange: true } },
@@ -158,9 +168,7 @@ export function buildContractColumnDefs(actions?: ContractActions): ContractColu
     dictionary('contractStatusCode', 100), fieldColumn('originalCopies', 85), dictionary('exposureCode', 95),
     fieldColumn('exposureAmount'), fieldColumn('executedExposure', 150),
     fieldColumn('requestDepartment', 125), fieldColumn('costDepartment', 125), fieldColumn('remark', 145),
-    { headerName: '采购分类', children: [dictionary('procurementMajorCode', 125), dictionary('procurementMinorCode', 125)] },
-    dictionary('procurementFiveCode', 175),
-    { headerName: '非现场监管报表', children: [dictionary('tb1Code', 155), dictionary('tb2Code', 150), dictionary('tb3Code', 145)] },
+    fieldColumn('itDomainCategory', 145), fieldColumn('techInvestmentType', 190),
     { colId: 'actions', headerName: '操作', width: 170, cellRenderer: (params: ICellRendererParams<ContractGridRow>) => actionRenderer(params, actions) },
   ]
 }

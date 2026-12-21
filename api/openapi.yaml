@@ -1741,12 +1741,8 @@ components:
         contractStatusCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
         autoRenewCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
         exposureCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        procurementMajorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        procurementMinorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        procurementFiveCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        tb1Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        tb2Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        tb3Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        itDomainCategory: {oneOf: [{type: string, maxLength: 128}, {type: 'null'}]}
+        techInvestmentType: {oneOf: [{type: string, maxLength: 128}, {type: 'null'}]}
         departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
         businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
         ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
@@ -1781,6 +1777,7 @@ components:
         sortOrder: {type: integer, minimum: 0, maximum: 1000000}
         active: {type: boolean, default: true}
         taxIncludedAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        inputTaxAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
         taxExcludedAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
         clause: {$ref: '#/components/schemas/ContractClauseTerms'}
     ContractClauseTerms:
@@ -1792,6 +1789,10 @@ components:
         accrualStatus: {oneOf: [{type: string, enum: [ACCRUED, PAID]}, {type: 'null'}]}
         accrualDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
         accrualAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        accrualTaxAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        accrualAmountExcludingTaxCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          readOnly: true
         paymentStatus: {oneOf: [{type: string, enum: [PAID, ACCRUED, NOT_REQUIRED]}, {type: 'null'}]}
         paymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
     ContractLegacyFinancialReview:
@@ -1835,7 +1836,7 @@ components:
       properties:
         field:
           type: string
-          enum: [contractNumber, name, active, contractStatusCode, archiveStatusCode, expirationDate, procurementMajorCode, procurementMinorCode, procurementFiveCode, tb1Code, tb2Code, tb3Code]
+          enum: [contractNumber, name, active, contractStatusCode, archiveStatusCode, expirationDate, itDomainCategory, techInvestmentType]
         operator:
           type: string
           enum: [EQ, IN, CONTAINS]
@@ -1922,12 +1923,8 @@ components:
           oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
         writeOffAmountCents:
           oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
-        procurementMajorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        procurementMinorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        procurementFiveCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        tb1Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        tb2Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        tb3Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        itDomainCategory: {oneOf: [{type: string, maxLength: 128}, {type: 'null'}]}
+        techInvestmentType: {oneOf: [{type: string, maxLength: 128}, {type: 'null'}]}
         departmentId:
           oneOf: [{type: string, format: uuid}, {type: 'null'}]
         businessGroupId:
@@ -2032,12 +2029,8 @@ components:
         currentYearAccrualCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
         currentYearBudgetCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
         writeOffAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
-        procurementMajorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        procurementMinorCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        procurementFiveCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        tb1Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        tb2Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
-        tb3Code: {$ref: '#/components/schemas/NullableDictionaryCode'}
+        itDomainCategory: {oneOf: [{type: string, maxLength: 128}, {type: 'null'}]}
+        techInvestmentType: {oneOf: [{type: string, maxLength: 128}, {type: 'null'}]}
         departmentId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
         businessGroupId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
         ownerId: {oneOf: [{type: string, format: uuid}, {type: 'null'}]}
@@ -2082,7 +2075,7 @@ components:
       properties:
         field:
           type: string
-          enum: [active, contractStatusCode, archiveStatusCode, procurementMajorCode, procurementMinorCode, procurementFiveCode, tb1Code, tb2Code, tb3Code]
+          enum: [active, contractStatusCode, archiveStatusCode, itDomainCategory, techInvestmentType]
         filters:
           type: array
           maxItems: 19

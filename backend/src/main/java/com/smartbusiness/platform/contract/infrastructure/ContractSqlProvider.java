@@ -153,12 +153,8 @@ public final class ContractSqlProvider {
             case CONTRACT_STATUS -> "c.contract_status_code";
             case ARCHIVE_STATUS -> "c.archive_status_code";
             case EXPIRATION_DATE -> "DATE_FORMAT(c.expiration_date, '%Y-%m-%d')";
-            case PROCUREMENT_MAJOR -> "c.procurement_major_code";
-            case PROCUREMENT_MINOR -> "c.procurement_minor_code";
-            case PROCUREMENT_FIVE -> "c.procurement_five_code";
-            case TB1 -> "c.tb1_code";
-            case TB2 -> "c.tb2_code";
-            case TB3 -> "c.tb3_code";
+            case IT_DOMAIN_CATEGORY -> "c.it_domain_category";
+            case TECH_INVESTMENT_TYPE -> "c.tech_investment_type";
         };
     }
 }

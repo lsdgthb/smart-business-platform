@@ -33,12 +33,8 @@ public record ContractUpsertCommand(
         MoneyCents currentYearAccrualCents,
         MoneyCents currentYearBudgetCents,
         MoneyCents writeOffAmountCents,
-        String procurementMajorCode,
-        String procurementMinorCode,
-        String procurementFiveCode,
-        String tb1Code,
-        String tb2Code,
-        String tb3Code,
+        String itDomainCategory,
+        String techInvestmentType,
         UUID departmentId,
         UUID businessGroupId,
         UUID ownerId,
@@ -51,13 +47,12 @@ public record ContractUpsertCommand(
             MoneyCents totalAmountCents, MoneyCents payableAmountCents, String archiveStatusCode,
             String contractStatusCode, String autoRenewCode, String exposureCode, String accrualStatusCode,
             MoneyCents lastYearAccrualCents, MoneyCents currentYearAccrualCents, MoneyCents currentYearBudgetCents,
-            MoneyCents writeOffAmountCents, String procurementMajorCode, String procurementMinorCode,
-            String procurementFiveCode, String tb1Code, String tb2Code, String tb3Code, UUID departmentId,
+            MoneyCents writeOffAmountCents, String itDomainCategory, String techInvestmentType, UUID departmentId,
             UUID businessGroupId, UUID ownerId, List<ContractExecutionLineCommand> executionLines) {
         this(id, version, contractNumber, name, active, counterparty, signedDate, effectiveStartDate, expirationDate,
                 totalAmountCents, payableAmountCents, archiveStatusCode, contractStatusCode, autoRenewCode, exposureCode,
                 accrualStatusCode, lastYearAccrualCents, currentYearAccrualCents, currentYearBudgetCents, writeOffAmountCents,
-                procurementMajorCode, procurementMinorCode, procurementFiveCode, tb1Code, tb2Code, tb3Code,
+                itDomainCategory, techInvestmentType,
                 departmentId, businessGroupId, ownerId, executionLines, null);
     }
 
@@ -71,6 +66,8 @@ public record ContractUpsertCommand(
         if (effectiveStartDate != null && expirationDate != null && effectiveStartDate.isAfter(expirationDate)) {
             throw new IllegalArgumentException("Contract effective dates are invalid");
         }
+        itDomainCategory = normalizeBusinessLabel(itDomainCategory, "it domain category");
+        techInvestmentType = normalizeBusinessLabel(techInvestmentType, "tech investment type");
         if (executionLines != null) {
             executionLines = List.copyOf(executionLines);
         }
@@ -81,5 +78,14 @@ public record ContractUpsertCommand(
 
     public boolean isActive() {
         return active == null || active;
+    }
+
+    private static String normalizeBusinessLabel(String value, String field) {
+        if (value == null || value.isBlank()) return null;
+        String trimmed = value.trim();
+        if (trimmed.length() > 128) {
+            throw new IllegalArgumentException("Contract " + field + " cannot exceed 128 characters");
+        }
+        return trimmed;
     }
 }

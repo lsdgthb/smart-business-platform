@@ -56,12 +56,8 @@ public record ContractSheetQueryRequest(
                 case "contractStatusCode" -> ContractFilter.Field.CONTRACT_STATUS;
                 case "archiveStatusCode" -> ContractFilter.Field.ARCHIVE_STATUS;
                 case "expirationDate" -> ContractFilter.Field.EXPIRATION_DATE;
-                case "procurementMajorCode" -> ContractFilter.Field.PROCUREMENT_MAJOR;
-                case "procurementMinorCode" -> ContractFilter.Field.PROCUREMENT_MINOR;
-                case "procurementFiveCode" -> ContractFilter.Field.PROCUREMENT_FIVE;
-                case "tb1Code" -> ContractFilter.Field.TB1;
-                case "tb2Code" -> ContractFilter.Field.TB2;
-                case "tb3Code" -> ContractFilter.Field.TB3;
+                case "itDomainCategory" -> ContractFilter.Field.IT_DOMAIN_CATEGORY;
+                case "techInvestmentType" -> ContractFilter.Field.TECH_INVESTMENT_TYPE;
                 default -> throw new IllegalArgumentException("Unsupported contract filter field");
             };
             ContractFilter.Operator normalizedOperator = ContractFilter.Operator.valueOf(required(operator));

@@ -16,9 +16,16 @@ export type ContractGridRow = ContractSheetItem & {
 export const dictionaries = {
   archiveStatusCode: 'CONTRACT_ARCHIVE_STATUS', contractStatusCode: 'CONTRACT_STATUS',
   autoRenewCode: 'CONTRACT_AUTO_RENEW', exposureCode: 'CONTRACT_EXPOSURE', accrualStatusCode: 'CONTRACT_ACCRUAL_STATUS',
-  procurementMajorCode: 'CONTRACT_PROCUREMENT_MAJOR', procurementMinorCode: 'CONTRACT_PROCUREMENT_MINOR',
-  procurementFiveCode: 'CONTRACT_PROCUREMENT_FIVE', tb1Code: 'CONTRACT_TB1', tb2Code: 'CONTRACT_TB2', tb3Code: 'CONTRACT_TB3',
 } as const
+
+/** 信息科技投入 / 领域分类：文本下拉，与预算表使用同一份清单。 */
+export const TECH_INVESTMENT_OPTIONS = [
+  '1-基础设施建设投入', '2-电子设备采购投入', '3-软件采购投入', '4-系统开发项目投入',
+  '5-系统运维投入', '6-信息科技咨询投入', '7-信息科技人力资源费用', '8-其他投入',
+] as const
+export const IT_DOMAIN_OPTIONS = [
+  '信创替代建设', '基础设施运维', '（邮电、公杂）', '信息安全', '系统运维与工具', 'IT治理', '数据能力建设',
+] as const
 
 export const paymentStates = { NOT_REQUIRED: '无需支付', PAID: '已支付', ACCRUED: '已计提' } as const
 export const accrualStates = { ACCRUED: '已计提', PAID: '已支付' } as const
@@ -44,9 +51,24 @@ export type ContractEditField = {
 } & (
   { area: 'root'; field: keyof ContractSheetItem } |
   { area: 'details'; field: keyof ContractMainDetails } |
-  { area: 'line'; field: 'taxIncludedAmountCents' | 'taxExcludedAmountCents' } |
+  { area: 'line'; field: 'taxIncludedAmountCents' | 'inputTaxAmountCents' } |
   { area: 'clause'; field: keyof ContractClauseTerms }
 )
+
+/** 支付金额（不含税） = 支付金额（含税） − 税额，前端实时计算，保存后以服务端为准。 */
+export function taxExcludedCents(line: ContractExecutionLine | null): string | null {
+  if (!line?.taxIncludedAmountCents) return null
+  const value = BigInt(line.taxIncludedAmountCents) - BigInt(line.inputTaxAmountCents ?? '0')
+  return (value < 0n ? 0n : value).toString()
+}
+
+/** 计提金额（不含税） = 计提金额（含税） − 计提税额。 */
+export function accrualExcludedCents(line: ContractExecutionLine | null): string | null {
+  const accrual = line?.clause?.accrualAmountCents
+  if (!accrual) return null
+  const value = BigInt(accrual) - BigInt(line?.clause?.accrualTaxAmountCents ?? '0')
+  return (value < 0n ? 0n : value).toString()
+}
 
 export function editFieldValue(row: ContractGridRow, input: ContractEditField): unknown {
   switch (input.area) {
@@ -66,14 +88,18 @@ export function calculateInputTax(line: ContractExecutionLine | null): string | 
 
 export function editTaxBasis(
   line: ContractExecutionLine, original: ContractExecutionLine | undefined,
-  field: 'taxIncludedAmountCents' | 'taxExcludedAmountCents', value: string | null,
+  field: 'taxIncludedAmountCents' | 'inputTaxAmountCents', value: string | null,
 ): ContractExecutionLine {
-  const next = { ...line, [field]: value }
+  // 用户现在录入 支付金额（含税） 与 税额；不含税金额只作为展示公式，由服务端计算落库。
+  const next: ContractExecutionLine = { ...line, [field]: value }
   if ((next.taxIncludedAmountCents ?? null) === (original?.taxIncludedAmountCents ?? null)
-      && (next.taxExcludedAmountCents ?? null) === (original?.taxExcludedAmountCents ?? null)) {
-    return { ...next, inputTaxAmountCents: original?.inputTaxAmountCents ?? null }
+      && (next.inputTaxAmountCents ?? null) === (original?.inputTaxAmountCents ?? null)) {
+    return { ...next, taxExcludedAmountCents: original?.taxExcludedAmountCents ?? next.taxExcludedAmountCents ?? null }
   }
-  return { ...next, inputTaxAmountCents: null, calculatedInputTaxAmountCents: null }
+  const included = next.taxIncludedAmountCents == null ? null : BigInt(next.taxIncludedAmountCents)
+  const tax = next.inputTaxAmountCents == null ? null : BigInt(next.inputTaxAmountCents)
+  const excluded = included == null || tax == null ? null : (included < tax ? 0n : included - tax).toString()
+  return { ...next, taxExcludedAmountCents: excluded, calculatedInputTaxAmountCents: null }
 }
 
 export function blankContract(year: number, contractNumber: string, name: string, firstClause: string): ContractSheetItem {

@@ -11,8 +11,8 @@ public final class SubmittedEditableCellCounter {
             "contractNumber", "name", "active", "counterparty", "signedDate", "effectiveStartDate", "expirationDate",
             "totalAmountCents", "payableAmountCents", "archiveStatusCode", "contractStatusCode", "autoRenewCode",
             "exposureCode", "accrualStatusCode", "lastYearAccrualCents", "currentYearAccrualCents",
-            "currentYearBudgetCents", "writeOffAmountCents", "procurementMajorCode", "procurementMinorCode",
-            "procurementFiveCode", "tb1Code", "tb2Code", "tb3Code", "departmentId", "businessGroupId", "ownerId");
+            "currentYearBudgetCents", "writeOffAmountCents", "itDomainCategory", "techInvestmentType",
+            "departmentId", "businessGroupId", "ownerId");
     private static final Set<String> CONTRACT_EXECUTION_LINE_PROPERTIES = Set.of(
             "sortOrder", "paymentStatus", "paymentStageCode", "actualPaymentDate", "paymentAmountCents",
             "taxIncludedAmountCents", "taxExcludedAmountCents", "inputTaxAmountCents", "expectedPaymentDate", "active");
@@ -20,7 +20,8 @@ public final class SubmittedEditableCellCounter {
             "vendorGroupName", "projectOwnerName", "handlerName", "signatoryName", "originalCopyCount",
             "exposureAmountCents", "executedExposureAmountCents", "requestDepartmentId", "costDepartmentId", "remarks");
     private static final Set<String> CONTRACT_CLAUSE_PROPERTIES = Set.of(
-            "text", "payableAmountCents", "accrualStatus", "accrualDate", "accrualAmountCents", "paymentStatus", "paymentDate");
+            "text", "payableAmountCents", "accrualStatus", "accrualDate", "accrualAmountCents", "accrualTaxAmountCents",
+            "paymentStatus", "paymentDate");
     private static final Set<String> BUDGET_PROJECT_PROPERTIES = Set.of(
             "projectName", "primaryCategoryCode", "secondaryCategoryCode", "projectStartDate", "expectedAcceptanceDate",
             "annualExpectedExpenditureCents", "quarterOneTotalCents", "quarterTwoTotalCents", "quarterThreeTotalCents",

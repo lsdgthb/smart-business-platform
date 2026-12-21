@@ -12,7 +12,28 @@ public record ContractClauseTerms(
         LocalDate accrualDate,
         MoneyCents accrualAmountCents,
         ClausePaymentStatus paymentStatus,
-        LocalDate paymentDate) {
+        LocalDate paymentDate,
+        MoneyCents accrualTaxAmountCents,
+        MoneyCents accrualAmountExcludingTaxCents) {
+
+    public ContractClauseTerms {
+        // 计提金额（不含税） = 计提金额（含税） − 计提税额，由服务端统一计算。
+        if (accrualAmountCents != null && accrualTaxAmountCents != null) {
+            if (accrualTaxAmountCents.value() > accrualAmountCents.value()) {
+                throw new IllegalArgumentException("Accrual tax cannot exceed the tax-inclusive accrual amount");
+            }
+            accrualAmountExcludingTaxCents = MoneyCents.of(accrualAmountCents.value() - accrualTaxAmountCents.value());
+        } else if (accrualAmountCents != null && accrualAmountExcludingTaxCents == null) {
+            accrualAmountExcludingTaxCents = accrualAmountCents;
+        }
+    }
+
+    /** Legacy seven-argument form without accrual tax facts. */
+    public ContractClauseTerms(
+            String text, MoneyCents payableAmountCents, AccrualStatus accrualStatus, LocalDate accrualDate,
+            MoneyCents accrualAmountCents, ClausePaymentStatus paymentStatus, LocalDate paymentDate) {
+        this(text, payableAmountCents, accrualStatus, accrualDate, accrualAmountCents, paymentStatus, paymentDate, null, null);
+    }
 
     public enum AccrualStatus { ACCRUED, PAID }
 

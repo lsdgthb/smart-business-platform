@@ -16,8 +16,8 @@ const contract = {
   counterparty: '原供应商', signedDate: '2026-01-01', effectiveStartDate: '2026-01-01', expirationDate: '2026-12-31',
   totalAmountCents: '12345', payableAmountCents: '12000', archiveStatusCode: null, contractStatusCode: null, autoRenewCode: null,
   exposureCode: null, accrualStatusCode: null, lastYearAccrualCents: null, currentYearAccrualCents: null, currentYearBudgetCents: null,
-  writeOffAmountCents: null, procurementMajorCode: null, procurementMinorCode: null, procurementFiveCode: null, tb1Code: null, tb2Code: null,
-  tb3Code: null, departmentId: null, businessGroupId: null, ownerId: null,
+  writeOffAmountCents: null, itDomainCategory: '信创替代建设', techInvestmentType: '1-基础设施建设投入',
+  departmentId: null, businessGroupId: null, ownerId: null,
   executionLines: [{ id: 'line-1', version: '3', sortOrder: 0, active: true, paymentStageCode: null, paymentStatus: 'PAID' as const, expectedPaymentDate: '2026-01-10', actualPaymentDate: '2026-01-10', paymentAmountCents: '10000', taxIncludedAmountCents: '10000', taxExcludedAmountCents: '9000', inputTaxAmountCents: '1000' }],
   referenceCounts: { budgetProjects: 0, paymentAllocations: 0, incidents: 0 },
 }
@@ -57,9 +57,9 @@ const gridStub = {
   template: '<div data-testid="grid-stub" tabindex="0" @dblclick="tryOpenEditor(\'counterparty\')" @keydown.f2="tryOpenEditor(\'counterparty\')" />',
 }
 
-// `editFields` currently exposes ten year-scoped dictionary selectors. The legacy
-// accrual-status dictionary is not an editable root field and is therefore not preloaded.
-const contractDictionaryRequestCount = 10
+// `editFields` 现在只保留 4 个年度字典选择器（归档/状态/自动续签/敞口）；
+// 采购分类、十四五、非现场监管报表六列已下线。
+const contractDictionaryRequestCount = 4
 
 function initialResponses(items: unknown[] = [contract], historyResponses: Response[] = []) {
   return [
@@ -323,16 +323,25 @@ describe('ContractSheetPage', () => {
     expect(`${window.location.pathname}${window.location.search}`).toBe(returnTo)
   })
 
-  it('pins immutable contract number and name columns while exposing independent procurement and regulatory filters', () => {
+  it('锁定合同编号与名称列，下线采购/十四五/监管六列并新增领域分类与信息科技投入', () => {
     const contractNumber = contractColumnDefs.find((column) => 'field' in column && column.field === 'contractNumber')
     const name = contractColumnDefs.find((column) => 'field' in column && column.field === 'name')
-    const procurement = contractColumnDefs.find((column) => 'headerName' in column && column.headerName === '采购分类')
-    const regulatory = contractColumnDefs.find((column) => 'headerName' in column && column.headerName === '非现场监管报表')
+    const headers = contractColumnDefs.map((column) => 'headerName' in column ? column.headerName : undefined)
 
     expect(contractNumber).toMatchObject({ pinned: 'left', editable: false })
     expect(name).toMatchObject({ pinned: 'left', editable: false })
-    expect(procurement).toMatchObject({ children: expect.arrayContaining([expect.objectContaining({ field: 'procurementMajorCode', filter: contractValueFilter, sortable: true })]) })
-    expect(regulatory).toMatchObject({ children: expect.arrayContaining([expect.objectContaining({ field: 'tb1Code', filter: contractValueFilter, sortable: true })]) })
+    expect(headers).not.toContain('采购分类')
+    expect(headers).not.toContain('非现场监管报表')
+    expect(headers).not.toContain('“十四五”分类')
+    expect(contractColumnDefs.some((column) => 'colId' in column && column.colId === 'itDomainCategory')).toBe(true)
+    expect(contractColumnDefs.some((column) => 'colId' in column && column.colId === 'techInvestmentType')).toBe(true)
+    expect(contractColumnDefs.some((column) => 'colId' in column && column.colId === 'taxAmount')).toBe(true)
+    const taxExcluded = contractColumnDefs.find((column) => 'colId' in column && column.colId === 'taxExcludedComputed')
+    expect(taxExcluded).toMatchObject({ headerName: '支付金额（不含税）' })
+    expect(taxExcluded).not.toHaveProperty('editable')
+    expect(contractColumnDefs.some((column) => 'colId' in column && column.colId === 'accrualTax')).toBe(true)
+    const accrualExcluded = contractColumnDefs.find((column) => 'colId' in column && column.colId === 'accrualExcluded')
+    expect(accrualExcluded).toMatchObject({ headerName: '计提金额（不含税）' })
     const clausePayable = contractColumnDefs.find((column) => column.headerName === '应付金额')
     expect(clausePayable).toMatchObject({ colId: 'clausePayableAmount', filter: contractValueFilter })
     expect(clausePayable).not.toHaveProperty('field')

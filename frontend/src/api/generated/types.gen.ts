@@ -361,12 +361,8 @@ export type ContractClauseLedgerUpsert = {
     contractStatusCode?: NullableDictionaryCode;
     autoRenewCode?: NullableDictionaryCode;
     exposureCode?: NullableDictionaryCode;
-    procurementMajorCode?: NullableDictionaryCode;
-    procurementMinorCode?: NullableDictionaryCode;
-    procurementFiveCode?: NullableDictionaryCode;
-    tb1Code?: NullableDictionaryCode;
-    tb2Code?: NullableDictionaryCode;
-    tb3Code?: NullableDictionaryCode;
+    itDomainCategory?: string | null;
+    techInvestmentType?: string | null;
     departmentId?: string | null;
     businessGroupId?: string | null;
     ownerId?: string | null;
@@ -397,6 +393,7 @@ export type ContractClauseUpsert = {
     active?: boolean;
     taxIncludedAmountCents?: NonnegativeMoneyAmount | null;
     taxExcludedAmountCents?: NonnegativeMoneyAmount | null;
+    inputTaxAmountCents?: NonnegativeMoneyAmount | null;
     clause: ContractClauseTerms;
 };
 
@@ -406,6 +403,8 @@ export type ContractClauseTerms = {
     accrualStatus?: 'ACCRUED' | 'PAID' | null;
     accrualDate?: string | null;
     accrualAmountCents?: NonnegativeMoneyAmount | null;
+    accrualTaxAmountCents?: NonnegativeMoneyAmount | null;
+    readonly accrualAmountExcludingTaxCents?: NonnegativeMoneyAmount | null;
     paymentStatus?: 'PAID' | 'ACCRUED' | 'NOT_REQUIRED' | null;
     paymentDate?: string | null;
 };
@@ -427,7 +426,7 @@ export type ContractSheetQueryRequest = {
 };
 
 export type ContractFilterExpression = {
-    field: 'contractNumber' | 'name' | 'active' | 'contractStatusCode' | 'archiveStatusCode' | 'expirationDate' | 'procurementMajorCode' | 'procurementMinorCode' | 'procurementFiveCode' | 'tb1Code' | 'tb2Code' | 'tb3Code';
+    field: 'contractNumber' | 'name' | 'active' | 'contractStatusCode' | 'archiveStatusCode' | 'expirationDate' | 'itDomainCategory' | 'techInvestmentType';
     operator: 'EQ' | 'IN' | 'CONTAINS';
     value: string | boolean | Array<string | boolean>;
 };
@@ -474,12 +473,8 @@ export type ContractUpsertRequest = {
     currentYearAccrualCents?: NonnegativeMoneyAmount | null;
     currentYearBudgetCents?: NonnegativeMoneyAmount | null;
     writeOffAmountCents?: NonnegativeMoneyAmount | null;
-    procurementMajorCode?: NullableDictionaryCode;
-    procurementMinorCode?: NullableDictionaryCode;
-    procurementFiveCode?: NullableDictionaryCode;
-    tb1Code?: NullableDictionaryCode;
-    tb2Code?: NullableDictionaryCode;
-    tb3Code?: NullableDictionaryCode;
+    itDomainCategory?: string | null;
+    techInvestmentType?: string | null;
     departmentId?: string | null;
     businessGroupId?: string | null;
     ownerId?: string | null;
@@ -556,12 +551,8 @@ export type ContractSheetItem = {
     currentYearAccrualCents?: NonnegativeMoneyAmount | null;
     currentYearBudgetCents?: NonnegativeMoneyAmount | null;
     writeOffAmountCents?: NonnegativeMoneyAmount | null;
-    procurementMajorCode?: NullableDictionaryCode;
-    procurementMinorCode?: NullableDictionaryCode;
-    procurementFiveCode?: NullableDictionaryCode;
-    tb1Code?: NullableDictionaryCode;
-    tb2Code?: NullableDictionaryCode;
-    tb3Code?: NullableDictionaryCode;
+    itDomainCategory?: string | null;
+    techInvestmentType?: string | null;
     departmentId?: string | null;
     businessGroupId?: string | null;
     ownerId?: string | null;
@@ -599,7 +590,7 @@ export type ContractReferenceCounts = {
 };
 
 export type ContractFilterValuesRequest = {
-    field: 'active' | 'contractStatusCode' | 'archiveStatusCode' | 'procurementMajorCode' | 'procurementMinorCode' | 'procurementFiveCode' | 'tb1Code' | 'tb2Code' | 'tb3Code';
+    field: 'active' | 'contractStatusCode' | 'archiveStatusCode' | 'itDomainCategory' | 'techInvestmentType';
     filters?: Array<ContractFilterExpression>;
 };
 

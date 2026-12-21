@@ -275,8 +275,8 @@ public final class ExportService {
                 yuan(contract.payableAmountCents()), value(contract.archiveStatusCode()), value(contract.contractStatusCode()),
                 value(contract.autoRenewCode()), value(contract.exposureCode()), value(contract.accrualStatusCode()), yuan(contract.lastYearAccrualCents()),
                 yuan(contract.currentYearAccrualCents()), yuan(contract.currentYearBudgetCents()), yuan(contract.writeOffAmountCents()),
-                value(contract.procurementMajorCode()), value(contract.procurementMinorCode()), value(contract.procurementFiveCode()), value(contract.tb1Code()),
-                value(contract.tb2Code()), value(contract.tb3Code()), value(contract.departmentId()), value(contract.businessGroupId()),
+                // 六个分类字段已下线；模板列保留以兼容历史工作簿，导出置空。
+                "", "", "", "", "", "", value(contract.departmentId()), value(contract.businessGroupId()),
                 value(contract.ownerId()), contract.id().toString(), Long.toString(contract.version()));
     }
 
@@ -287,9 +287,8 @@ public final class ExportService {
                 contract.contractNumber(), contract.name(), Boolean.toString(contract.active()), value(contract.counterparty()),
                 value(contract.signedDate()), value(contract.effectiveStartDate()), value(contract.expirationDate()),
                 yuan(contract.totalAmountCents()), value(contract.archiveStatusCode()), value(contract.contractStatusCode()),
-                value(contract.autoRenewCode()), value(contract.exposureCode()), value(contract.procurementMajorCode()),
-                value(contract.procurementMinorCode()), value(contract.procurementFiveCode()), value(contract.tb1Code()),
-                value(contract.tb2Code()), value(contract.tb3Code()), value(contract.departmentId()), value(contract.businessGroupId()),
+                value(contract.autoRenewCode()), value(contract.exposureCode()), "", "", "", "", "", "",
+                value(contract.departmentId()), value(contract.businessGroupId()),
                 value(contract.ownerId()), details == null ? "" : value(details.vendorGroupName()),
                 details == null ? "" : value(details.projectOwnerName()), details == null ? "" : value(details.handlerName()),
                 details == null ? "" : value(details.signatoryName()), details == null ? "" : value(details.originalCopyCount()),
@@ -347,11 +346,8 @@ public final class ExportService {
                 details == null ? "" : yuanFixed(details.executedExposureAmountCents()),
                 details == null ? "" : value(details.requestDepartmentId()), details == null ? "" : value(details.costDepartmentId()),
                 details == null ? "" : value(details.remarks()),
-                dictionaryLabel(contract.procurementMajorCode(), "CONTRACT_PROCUREMENT_MAJOR"),
-                dictionaryLabel(contract.procurementMinorCode(), "CONTRACT_PROCUREMENT_MINOR"),
-                dictionaryLabel(contract.procurementFiveCode(), "CONTRACT_PROCUREMENT_FIVE"),
-                dictionaryLabel(contract.tb1Code(), "CONTRACT_TB1"), dictionaryLabel(contract.tb2Code(), "CONTRACT_TB2"),
-                dictionaryLabel(contract.tb3Code(), "CONTRACT_TB3"));
+                // 分类列已下线；表头保持不变，值置空以兼容既有工作簿。
+                "", "", "", "", "", "");
     }
 
     private String dictionaryLabel(String code, String type) {

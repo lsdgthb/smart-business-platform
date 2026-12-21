@@ -40,14 +40,21 @@ public record ContractExecutionLineCommand(
             throw new IllegalArgumentException("Execution-line sort order is invalid");
         }
         if (clause != null) {
-            if (paymentStatus != null || actualPaymentDate != null || paymentAmountCents != null || inputTaxAmountCents != null) {
-                throw new IllegalArgumentException("A clause cannot submit legacy actual-payment or input-tax fields");
+            if (paymentStatus != null || actualPaymentDate != null || paymentAmountCents != null) {
+                throw new IllegalArgumentException("A clause cannot submit legacy actual-payment fields");
             }
             boolean paid = clause.paymentStatus() == ContractClauseTerms.ClausePaymentStatus.PAID;
             paymentStatus = (paid ? PaymentStatus.PAID : PaymentStatus.UNPAID).name();
             actualPaymentDate = paid ? clause.paymentDate() : null;
             paymentAmountCents = paid ? taxIncludedAmountCents : null;
-            if (taxIncludedAmountCents != null && taxExcludedAmountCents != null) {
+            if (taxIncludedAmountCents != null && inputTaxAmountCents != null) {
+                // 新口径：用户录入支付金额（含税）与税额，不含税金额由服务端计算。
+                long tax = inputTaxAmountCents.value();
+                if (tax > taxIncludedAmountCents.value()) {
+                    throw new IllegalArgumentException("Input tax cannot exceed the tax-inclusive payment amount");
+                }
+                taxExcludedAmountCents = MoneyCents.of(taxIncludedAmountCents.value() - tax);
+            } else if (taxIncludedAmountCents != null && taxExcludedAmountCents != null) {
                 long tax = taxIncludedAmountCents.value() - taxExcludedAmountCents.value();
                 // The legacy projected amount is unsigned. The new read field preserves the signed difference.
                 inputTaxAmountCents = tax >= 0 ? MoneyCents.of(tax) : null;

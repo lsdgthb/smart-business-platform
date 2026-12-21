@@ -48,7 +48,8 @@ function toClauseUpsert(line: ContractExecutionLine): ContractClauseUpsert {
     sortOrder: line.sortOrder,
     active: line.active,
     taxIncludedAmountCents: line.taxIncludedAmountCents,
-    taxExcludedAmountCents: line.taxExcludedAmountCents,
+    // 不含税金额由服务端按 含税 − 税额 计算，客户端只提交两个输入项。
+    inputTaxAmountCents: line.inputTaxAmountCents ?? null,
     clause: line.clause ?? {},
   }
 }
@@ -69,12 +70,8 @@ export function toContractUpsert(item: ContractSheetItem, baseline?: ContractShe
     contractStatusCode: item.contractStatusCode,
     autoRenewCode: item.autoRenewCode,
     exposureCode: item.exposureCode,
-    procurementMajorCode: item.procurementMajorCode,
-    procurementMinorCode: item.procurementMinorCode,
-    procurementFiveCode: item.procurementFiveCode,
-    tb1Code: item.tb1Code,
-    tb2Code: item.tb2Code,
-    tb3Code: item.tb3Code,
+    itDomainCategory: item.itDomainCategory,
+    techInvestmentType: item.techInvestmentType,
     departmentId: item.departmentId,
     businessGroupId: item.businessGroupId,
     ownerId: item.ownerId,

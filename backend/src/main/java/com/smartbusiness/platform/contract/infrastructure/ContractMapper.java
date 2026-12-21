@@ -20,8 +20,7 @@ public interface ContractMapper {
             c.total_amount_cents, c.payable_amount_cents, c.archive_status_code, c.contract_status_code,
             c.auto_renew_code, c.exposure_code, c.accrual_status_code, c.last_year_accrual_cents,
             c.current_year_accrual_cents, c.current_year_budget_cents, c.write_off_amount_cents,
-            c.procurement_major_code, c.procurement_minor_code, c.procurement_five_code,
-            c.tb1_code, c.tb2_code, c.tb3_code, c.department_id, c.business_group_id, c.owner_id, c.version,
+            c.it_domain_category, c.tech_investment_type, c.department_id, c.business_group_id, c.owner_id, c.version,
             c.group_serial, c.vendor_group_name, c.project_owner_name, c.handler_name, c.signatory_name,
             c.original_copy_count, c.exposure_amount_cents, c.executed_exposure_amount_cents,
             c.request_department_id, c.cost_department_id, c.remarks
@@ -30,7 +29,7 @@ public interface ContractMapper {
             id, contract_id, sort_order, payment_stage_code, payment_status, expected_payment_date, actual_payment_date,
             payment_amount_cents, tax_included_amount_cents, tax_excluded_amount_cents, input_tax_amount_cents, active, version,
             payment_clause_text, payable_amount_cents, accrual_status_code, accrual_date, accrual_amount_cents,
-            clause_payment_status, clause_payment_date
+            accrual_tax_amount_cents, clause_payment_status, clause_payment_date
             """;
 
     @SelectProvider(type = ContractSqlProvider.class, method = "selectContracts")
@@ -154,7 +153,8 @@ public interface ContractMapper {
     @Update("""
             UPDATE contract_execution_line SET payment_clause_text = #{clauseText}, payable_amount_cents = #{clausePayableAmountCents},
                 accrual_status_code = #{clauseAccrualStatus}, accrual_date = #{clauseAccrualDate},
-                accrual_amount_cents = #{clauseAccrualAmountCents}, clause_payment_status = #{clausePaymentStatus},
+                accrual_amount_cents = #{clauseAccrualAmountCents}, accrual_tax_amount_cents = #{clauseAccrualTaxAmountCents},
+                clause_payment_status = #{clausePaymentStatus},
                 clause_payment_date = #{clausePaymentDate}
             WHERE id = #{id} AND contract_id = #{contractId}
             """)
@@ -166,14 +166,14 @@ public interface ContractMapper {
                 signed_date, effective_start_date, expiration_date, total_amount_cents, payable_amount_cents,
                 archive_status_code, contract_status_code, auto_renew_code, exposure_code, accrual_status_code,
                 last_year_accrual_cents, current_year_accrual_cents, current_year_budget_cents, write_off_amount_cents,
-                procurement_major_code, procurement_minor_code, procurement_five_code, tb1_code, tb2_code, tb3_code,
+                it_domain_category, tech_investment_type,
                 department_id, business_group_id, owner_id, version, created_at, created_by, updated_at, updated_by
             ) VALUES (
                 #{id}, #{groupSerial}, #{year}, #{contractNumberRaw}, #{contractNumberNormalized}, #{name}, #{active}, #{counterparty},
                 #{signedDate}, #{effectiveStartDate}, #{expirationDate}, #{totalAmountCents}, #{payableAmountCents},
                 #{archiveStatusCode}, #{contractStatusCode}, #{autoRenewCode}, #{exposureCode}, #{accrualStatusCode},
                 #{lastYearAccrualCents}, #{currentYearAccrualCents}, #{currentYearBudgetCents}, #{writeOffAmountCents},
-                #{procurementMajorCode}, #{procurementMinorCode}, #{procurementFiveCode}, #{tb1Code}, #{tb2Code}, #{tb3Code},
+                #{itDomainCategory}, #{techInvestmentType},
                 #{departmentId}, #{businessGroupId}, #{ownerId}, 0, UTC_TIMESTAMP(6), #{actorId}, UTC_TIMESTAMP(6), #{actorId}
             )
             """)
@@ -188,8 +188,7 @@ public interface ContractMapper {
                 auto_renew_code = #{autoRenewCode}, exposure_code = #{exposureCode}, accrual_status_code = #{accrualStatusCode},
                 last_year_accrual_cents = #{lastYearAccrualCents}, current_year_accrual_cents = #{currentYearAccrualCents},
                 current_year_budget_cents = #{currentYearBudgetCents}, write_off_amount_cents = #{writeOffAmountCents},
-                procurement_major_code = #{procurementMajorCode}, procurement_minor_code = #{procurementMinorCode},
-                procurement_five_code = #{procurementFiveCode}, tb1_code = #{tb1Code}, tb2_code = #{tb2Code}, tb3_code = #{tb3Code},
+                it_domain_category = #{itDomainCategory}, tech_investment_type = #{techInvestmentType},
                 department_id = #{departmentId}, business_group_id = #{businessGroupId}, owner_id = #{ownerId},
                 version = version + 1, updated_at = UTC_TIMESTAMP(6), updated_by = #{actorId}
             WHERE id = #{id} AND fiscal_year = #{year} AND version = #{expectedVersion}

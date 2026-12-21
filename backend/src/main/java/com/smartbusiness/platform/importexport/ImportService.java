@@ -465,9 +465,9 @@ public class ImportService {
                 money(row, "totalAmount", MoneyUnit.YUAN), money(row, "payableAmount", MoneyUnit.YUAN), blank(row, "archiveStatusCode"),
                 blank(row, "contractStatusCode"), blank(row, "autoRenewCode"), blank(row, "exposureCode"), blank(row, "accrualStatusCode"),
                 money(row, "lastYearAccrual", MoneyUnit.YUAN), money(row, "currentYearAccrual", MoneyUnit.YUAN),
-                money(row, "currentYearBudget", MoneyUnit.YUAN), money(row, "writeOffAmount", MoneyUnit.YUAN), blank(row, "procurementMajorCode"),
-                blank(row, "procurementMinorCode"), blank(row, "procurementFiveCode"), blank(row, "tb1Code"), blank(row, "tb2Code"),
-                blank(row, "tb3Code"), uuid(row, "departmentId"), uuid(row, "businessGroupId"), uuid(row, "ownerId"), List.of());
+                money(row, "currentYearBudget", MoneyUnit.YUAN), money(row, "writeOffAmount", MoneyUnit.YUAN),
+                // V2/V3 工作簿模板暂无领域分类/信息科技投入列，导入时置空，可在页面补填。
+                null, null, uuid(row, "departmentId"), uuid(row, "businessGroupId"), uuid(row, "ownerId"), List.of());
     }
 
     private ContractUpsertCommand clauseContract(List<StagingRow> rows) {
@@ -488,9 +488,8 @@ public class ImportService {
                 bool(root, "active"), blank(root, "counterparty"), date(root, "signedDate"), date(root, "effectiveStartDate"),
                 date(root, "expirationDate"), money(root, "totalAmount", MoneyUnit.YUAN), null,
                 blank(root, "archiveStatusCode"), blank(root, "contractStatusCode"), blank(root, "autoRenewCode"),
-                blank(root, "exposureCode"), null, null, null, null, null, blank(root, "procurementMajorCode"),
-                blank(root, "procurementMinorCode"), blank(root, "procurementFiveCode"), blank(root, "tb1Code"),
-                blank(root, "tb2Code"), blank(root, "tb3Code"), uuid(root, "departmentId"), uuid(root, "businessGroupId"),
+                blank(root, "exposureCode"), null, null, null, null, null, null, null,
+                uuid(root, "departmentId"), uuid(root, "businessGroupId"),
                 uuid(root, "ownerId"), lines, details);
     }
 

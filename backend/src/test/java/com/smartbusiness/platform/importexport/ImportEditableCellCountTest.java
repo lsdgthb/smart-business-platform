@@ -19,15 +19,15 @@ class ImportEditableCellCountTest {
     @Test
     void countsEveryV2EditableFieldAndBudgetMonthlyDetail() {
         ContractUpsertCommand contract = new ContractUpsertCommand(null, null, "CON-1", "合同", true,
-                null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, List.of());
+                null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, List.of());
         BudgetMonthlyDetailCommand detail = new BudgetMonthlyDetailCommand(null, null, "MONTH_01",
                 UUID.randomUUID(), MoneyCents.of(0), true);
         BudgetProjectCommand budget = new BudgetProjectCommand(null, null, "项目", "CAT_1_OPERATIONS", null,
                 null, null, MoneyCents.of(0), null, null, null, null, null, null, null, null, null, true,
                 null, null, null, List.of(detail));
 
-        assertEquals(27, ImportService.editableCellCount(contract));
+        assertEquals(23, ImportService.editableCellCount(contract));
         assertEquals(23, ImportService.editableCellCount(budget));
     }
 

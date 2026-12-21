@@ -9,7 +9,7 @@ import { useEditGrant } from '@/app/useEditGrant'
 import { useSheetDraft, type SheetRow } from '@/stores/sheetDraft'
 import { useAuthStore } from '@/stores/auth'
 import ContractEditDialog from './ContractEditDialog.vue'
-import { buildContractColumnDefs, editFields, type ContractColumnKey } from './contractColumns'
+import { buildContractColumnDefs, contractTextDropdownOptions, editFields, type ContractColumnKey } from './contractColumns'
 import { blankContract, buildContractGridRows, compareContractClauses, dictionaries, editFieldValue, editTaxBasis, insertClauseAtTop, listContractLabels, ownershipChoices, type ContractEditField, type ContractGridRow } from './contractRows'
 import {
   ContractApiProblemError,
@@ -151,6 +151,8 @@ const clipboardColumns: ContractClipboardColumn[] = [
         if (input.choices) column.dictionaryValues = Object.keys(input.choices)
         column.getOptions = (row: ContractGridRow) => cellOptions(key, row) ?? {}
       }
+      const dropdown = contractTextDropdownOptions[key]
+      if (dropdown) column.enumOptions = dropdown.map((label) => ({ value: label, label }))
       return column
     }),
 ]
@@ -216,7 +218,7 @@ function routeCellUpdates(updates: readonly ContractCellUpdate[]): SheetCellUpda
         if (linePatch) {
           const original = baseline?.executionLines.find((item) => item.id === line.id)
           for (const [field, value] of Object.entries(linePatch)) {
-            next = editTaxBasis(next, original, field as 'taxIncludedAmountCents' | 'taxExcludedAmountCents', value == null ? null : String(value))
+            next = editTaxBasis(next, original, field as 'taxIncludedAmountCents' | 'inputTaxAmountCents', value == null ? null : String(value))
           }
         }
         const clausePatch = bucket.clauses.get(line.id)
