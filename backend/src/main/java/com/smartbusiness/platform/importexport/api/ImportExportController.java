@@ -12,7 +12,6 @@ import com.smartbusiness.platform.importexport.ImportModels.Preview;
 import com.smartbusiness.platform.importexport.ImportBusinessCopy;
 import com.smartbusiness.platform.importexport.ImportService;
 import com.smartbusiness.platform.importexport.ImportTemplate;
-import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -135,8 +134,15 @@ public final class ImportExportController {
         }
     }
 
+    /**
+     * RFC 6266 attachment header. Spring's charset-aware builder emits an {@code =?UTF-8?Q?} encoded
+     * word, which browsers save verbatim and nginx can reject as an invalid header, so the UTF-8 name
+     * is percent-encoded here and an ASCII fallback is offered for older clients.
+     */
     private static String attachment(String filename) {
-        return ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString();
+        String ascii = filename.replaceAll("[^\\x20-\\x7E]", "_").replace("\"", "'");
+        String encoded = java.net.URLEncoder.encode(filename, StandardCharsets.UTF_8).replace("+", "%20");
+        return "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + encoded;
     }
 
     private static String csv(String value) {

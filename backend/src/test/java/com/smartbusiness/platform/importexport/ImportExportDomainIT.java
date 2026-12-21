@@ -19,6 +19,7 @@ import java.sql.DriverManager;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.SheetVisibility;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterAll;
@@ -493,35 +494,52 @@ class ImportExportDomainIT {
             assertEquals("合同履约表", workbook.getSheetAt(0).getSheetName());
             var sheet = workbook.getSheetAt(0);
             List<String> expectedHeaders = List.of(
-                    "合同编号", "合同名称", "合同年度", "厂商", "最新厂商名称/集团名称/简称", "项目负责人",
-                    "签署日期", "合同总价款（元）", "支付条款", "应付金额（元）", "已计提状态", "计提时间",
-                    "计提金额（元）", "支付状态", "支付日期", "支付金额（含税，元）", "不含税价（元）", "进项税额（元）",
+                    "序号", "合同编号", "合同名称", "合同年度", "厂商", "最新厂商名称/集团名称/简称", "项目负责人",
+                    "签署日期", "合同总价款", "支付条款", "应付金额", "已计提状态", "计提时间", "计提金额（含税）",
+                    "税额", "计提金额（不含税）", "支付状态", "支付日期", "支付金额（含税）", "税额", "支付金额（不含税）",
                     "合同到期时间", "经办人", "合同签署人", "是否自动续签", "归档状态", "合同状态", "原件份数",
-                    "是否敞口", "敞口金额（元）", "累计执行敞口金额（元）", "请购部门", "费用归口部门", "备注",
-                    "大类", "小类", "“十四五”分类", "T-B-1（1）", "T-B-1（2）", "T-B-1（3）");
+                    "是否敞口", "敞口金额", "累计执行敞口金额", "请购部门", "费用归口部门", "备注", "领域分类", "信息科技投入");
             List<String> actualHeaders = new ArrayList<>();
             sheet.getRow(0).forEach(cell -> actualHeaders.add(cell.getStringCellValue()));
-            assertEquals(expectedHeaders, actualHeaders);
+            assertEquals(expectedHeaders, actualHeaders, "导出表头需与页面合同表一致");
+            assertFalse(actualHeaders.contains("大类"), "已下线的采购分类列不应再出现在导出表头");
+            assertFalse(actualHeaders.contains("T-B-1（1）"));
             assertEquals(3, sheet.getPhysicalNumberOfRows(), "两条支付条款应各占一行");
-            Map<String, String> firstRow = new java.util.LinkedHashMap<>();
-            for (int index = 0; index < expectedHeaders.size(); index++) {
-                firstRow.put(expectedHeaders.get(index), sheet.getRow(1).getCell(index).getStringCellValue());
-            }
-            assertEquals("IMP-READABLE-CONTRACT", firstRow.get("合同编号"));
-            assertEquals("第一期", firstRow.get("支付条款"));
-            assertEquals("100000.01", firstRow.get("应付金额（元）"));
-            assertEquals("已计提", firstRow.get("已计提状态"));
-            assertEquals("已支付", firstRow.get("支付状态"));
-            assertEquals("已归档", firstRow.get("归档状态"));
-            assertEquals("未结项", firstRow.get("合同状态"));
-            assertEquals("是", firstRow.get("是否敞口"));
-            assertEquals("IT基础设施", firstRow.get("大类"));
-            assertEquals("安全服务", firstRow.get("小类"));
+            var first = sheet.getRow(1);
+            assertEquals(1.0, first.getCell(0).getNumericCellValue());
+            assertEquals("IMP-READABLE-CONTRACT", first.getCell(1).getStringCellValue());
+            assertEquals(2026.0, first.getCell(3).getNumericCellValue());
+            assertEquals(675000.29, first.getCell(8).getNumericCellValue());
+            assertEquals("已计提", first.getCell(11).getStringCellValue());
+            assertEquals(80000.0, first.getCell(13).getNumericCellValue());
+            assertEquals(CellType.FORMULA, first.getCell(15).getCellType(), "计提金额（不含税）应为可重算公式");
+            assertEquals("IF(ISNUMBER(N2),MAX(0,N2-O2),\"\")", first.getCell(15).getCellFormula());
+            assertEquals(100000.01, first.getCell(18).getNumericCellValue());
+            assertEquals(10000.01, first.getCell(19).getNumericCellValue());
+            assertEquals("IF(ISNUMBER(S2),MAX(0,S2-T2),\"\")", first.getCell(20).getCellFormula());
+            assertEquals("已归档", first.getCell(25).getStringCellValue());
+            assertEquals("未结项", first.getCell(26).getStringCellValue());
+            assertEquals(2.0, first.getCell(27).getNumericCellValue());
+            assertEquals("是", first.getCell(28).getStringCellValue());
+            assertFalse(sheet.getDataValidations().isEmpty(), "下拉列需要带上 Excel 数据验证");
+            var options = workbook.getSheet("Options");
+            assertTrue(options != null && options.getPhysicalNumberOfRows() > 0, "下拉选项应写入隐藏工作表");
+            assertEquals(SheetVisibility.HIDDEN, workbook.getSheetVisibility(workbook.getSheetIndex("Options")),
+                    "下拉选项工作表应隐藏");
         }
         try (XSSFWorkbook workbook = new XSSFWorkbook(new java.io.ByteArrayInputStream(budget.getBody()))) {
-            assertEquals("年度预算表", workbook.getSheetAt(0).getSheetName());
-            assertEquals("预算年度", workbook.getSheetAt(0).getRow(0).getCell(0).getStringCellValue());
-            assertEquals("业务阅读预算", workbook.getSheetAt(0).getRow(1).getCell(3).getStringCellValue());
+            var sheet = workbook.getSheetAt(0);
+            assertEquals("年度预算表", sheet.getSheetName());
+            assertEquals("行序号", sheet.getRow(0).getCell(0).getStringCellValue());
+            assertEquals("项目/事项名称", sheet.getRow(0).getCell(4).getStringCellValue());
+            assertEquals("业务阅读预算", sheet.getRow(1).getCell(4).getStringCellValue());
+            assertEquals("IF(COUNT(O2:R2)=0,\"\",SUM(O2:R2))", sheet.getRow(1).getCell(13).getCellFormula(),
+                    "本年度预计支出应等于四个季度之和");
+            assertEquals("IF(ISNUMBER(AC2),MAX(0,AC2-AD2),\"\")", sheet.getRow(1).getCell(30).getCellFormula(),
+                    "支付金额（不含税）= 含税 − 税额");
+            assertEquals("IF(ISNUMBER(AC2),AC2-AF2,\"\")", sheet.getRow(1).getCell(33).getCellFormula(),
+                    "纳入当年预算金额 = 含税 − 核销");
+            assertTrue(sheet.getDataValidations().size() >= 4, "预算下拉列需要带上数据验证");
         }
 
         JsonNode rejected = uploadWorkbook(session, ImportTemplate.Module.CONTRACT, contract.getBody());

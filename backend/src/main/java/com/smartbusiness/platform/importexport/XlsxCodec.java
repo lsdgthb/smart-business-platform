@@ -5,7 +5,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,11 +20,17 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.DataValidation;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.util.CellRangeAddressList;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.xssf.eventusermodel.ReadOnlySharedStringsTable;
 import org.apache.poi.xssf.eventusermodel.XSSFReader;
+import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
@@ -102,9 +110,13 @@ public final class XlsxCodec {
         }
     }
 
-    /** Writes a human-readable workbook without an import envelope or internal protocol fields. */
-    public void writeBusiness(String sheetName, List<String> headers, RowProducer producer, OutputStream output) throws IOException {
-        if (headers.isEmpty() || headers.size() > MAX_COLUMNS) throw new IOException("XLSX column limit exceeded");
+    /**
+     * Writes a human-readable workbook whose headers mirror the on-screen table. Cells keep real
+     * numeric types, computed columns stay live Excel formulas and dropdown columns carry data
+     * validation, so the file remains editable in Excel/WPS the same way as the web sheet.
+     */
+    public void writeBusiness(String sheetName, List<BusinessColumn> columns, BusinessRowProducer producer, OutputStream output) throws IOException {
+        if (columns.isEmpty() || columns.size() > MAX_COLUMNS) throw new IOException("XLSX column limit exceeded");
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(100)) {
             workbook.setCompressTempFiles(true);
             var sheet = workbook.createSheet(sheetName);
@@ -115,21 +127,160 @@ public final class XlsxCodec {
             headerStyle.setFillForegroundColor(IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex());
             headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             Row header = sheet.createRow(0);
-            writeRow(header, headers);
-            for (var cell : header) cell.setCellStyle(headerStyle);
-            sheet.createFreezePane(0, 1);
-            sheet.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, headers.size() - 1));
-            for (int index = 0; index < headers.size(); index++) {
-                sheet.setColumnWidth(index, Math.min(40, Math.max(12, headers.get(index).length() * 3)) * 256);
+            for (int index = 0; index < columns.size(); index++) {
+                String title = columns.get(index).header();
+                Cell cell = header.createCell(index);
+                cell.setCellValue(SpreadsheetText.safe(title));
+                cell.setCellStyle(headerStyle);
+                sheet.setColumnWidth(index, Math.min(40, Math.max(12, title.length() * 3)) * 256);
             }
+            sheet.createFreezePane(0, 1);
+            sheet.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, columns.size() - 1));
+            var decimalStyle = numberStyle(workbook, "#,##0.00");
+            var integerStyle = numberStyle(workbook, "#,##0");
             int[] rowNumber = {1};
-            producer.produce(values -> {
+            producer.produce(cells -> {
                 if (rowNumber[0] >= MAX_ROWS) throw new IOException("XLSX row limit exceeded");
-                if (values.size() > headers.size()) throw new IOException("XLSX column limit exceeded");
-                writeRow(sheet.createRow(rowNumber[0]++), values);
+                if (cells.size() > columns.size()) throw new IOException("XLSX column limit exceeded");
+                writeBusinessCells(sheet.createRow(rowNumber[0]++), cells, decimalStyle, integerStyle);
             });
+            addDropdowns(workbook, sheet, columns, rowNumber[0] - 1);
             workbook.write(output);
         }
+    }
+
+    private static CellStyle numberStyle(SXSSFWorkbook workbook, String format) {
+        var style = workbook.createCellStyle();
+        style.setDataFormat(workbook.createDataFormat().getFormat(format));
+        return style;
+    }
+
+    private void writeBusinessCells(Row row, List<BusinessCell> cells, CellStyle decimalStyle, CellStyle integerStyle) {
+        for (int index = 0; index < cells.size(); index++) {
+            BusinessCell cell = cells.get(index);
+            switch (cell.kind()) {
+                case BLANK -> { }
+                case TEXT, DATE -> row.createCell(index).setCellValue(SpreadsheetText.safe(cell.text()));
+                case DECIMAL -> {
+                    var written = row.createCell(index);
+                    written.setCellValue(cell.number().doubleValue());
+                    written.setCellStyle(decimalStyle);
+                }
+                case INTEGER -> {
+                    var written = row.createCell(index);
+                    written.setCellValue(cell.number().doubleValue());
+                    written.setCellStyle(integerStyle);
+                }
+                case FORMULA -> {
+                    // 计算列都是金额列，沿用千分位格式，改数后重算结果与页面一致。
+                    var written = row.createCell(index);
+                    written.setCellFormula(cell.formula().replace("{row}", Integer.toString(row.getRowNum() + 1)));
+                    written.setCellStyle(decimalStyle);
+                }
+            }
+        }
+    }
+
+    /** Backs dropdown columns with a hidden option sheet plus Excel data validation over the written range. */
+    private void addDropdowns(SXSSFWorkbook workbook, SXSSFSheet sheet, List<BusinessColumn> columns, int lastDataRow) {
+        List<Integer> dropdownIndexes = new ArrayList<>();
+        List<List<String>> optionSets = new ArrayList<>();
+        for (int index = 0; index < columns.size(); index++) {
+            List<String> values = columns.get(index).options().stream()
+                    .filter(option -> option != null && !option.isBlank()).distinct().toList();
+            if (values.isEmpty()) continue;
+            dropdownIndexes.add(index);
+            optionSets.add(values);
+        }
+        if (dropdownIndexes.isEmpty() || lastDataRow < 1) return;
+        var optionsSheet = workbook.createSheet(OPTIONS_SHEET);
+        int longest = optionSets.stream().mapToInt(List::size).max().orElse(0);
+        for (int offset = 0; offset < longest; offset++) {
+            var target = optionsSheet.createRow(offset);
+            for (int position = 0; position < optionSets.size(); position++) {
+                List<String> values = optionSets.get(position);
+                if (offset < values.size()) target.createCell(position).setCellValue(values.get(offset));
+            }
+        }
+        var helper = sheet.getDataValidationHelper();
+        for (int position = 0; position < optionSets.size(); position++) {
+            String letter = CellReference.convertNumToColString(position);
+            var constraint = helper.createFormulaListConstraint(
+                    OPTIONS_SHEET + "!$" + letter + "$1:$" + letter + "$" + optionSets.get(position).size());
+            int column = dropdownIndexes.get(position);
+            var validation = helper.createValidation(constraint, new CellRangeAddressList(1, lastDataRow, column, column));
+            validation.setSuppressDropDownArrow(true);
+            validation.setEmptyCellAllowed(true);
+            validation.setErrorStyle(DataValidation.ErrorStyle.WARNING);
+            validation.setShowErrorBox(true);
+            validation.createErrorBox("建议选项", "该列在页面上是下拉选择，建议使用列表中的值。");
+            sheet.addValidationData(validation);
+        }
+        workbook.setSheetHidden(workbook.getSheetIndex(optionsSheet), true);
+    }
+
+    private static final String OPTIONS_SHEET = "Options";
+
+    /** Header of a business workbook column together with the options that make it a dropdown. */
+    public record BusinessColumn(String header, List<String> options) {
+        public BusinessColumn {
+            options = List.copyOf(options);
+        }
+
+        public static BusinessColumn text(String header) {
+            return new BusinessColumn(header, List.of());
+        }
+
+        public static BusinessColumn dropdown(String header, List<String> options) {
+            return new BusinessColumn(header, options);
+        }
+    }
+
+    /**
+     * A cell of a business workbook. {@code BLANK} writes no cell at all so formulas can tell an
+     * empty value apart from a zero; {@code FORMULA} templates use {@code {row}} for the Excel row.
+     */
+    public record BusinessCell(Kind kind, String text, BigDecimal number, String formula) {
+        public enum Kind { BLANK, TEXT, DECIMAL, INTEGER, DATE, FORMULA }
+
+        private static final BusinessCell BLANK_CELL = new BusinessCell(Kind.BLANK, "", null, null);
+
+        public static BusinessCell blank() {
+            return BLANK_CELL;
+        }
+
+        public static BusinessCell text(String value) {
+            return value == null || value.isEmpty() ? BLANK_CELL : new BusinessCell(Kind.TEXT, value, null, null);
+        }
+
+        public static BusinessCell date(LocalDate value) {
+            return value == null ? BLANK_CELL : new BusinessCell(Kind.DATE, value.toString(), null, null);
+        }
+
+        /** Amounts are stored as cents on the server but exported as yuan numbers. */
+        public static BusinessCell cents(Long cents) {
+            return cents == null ? BLANK_CELL : new BusinessCell(Kind.DECIMAL, null, BigDecimal.valueOf(cents, 2), null);
+        }
+
+        public static BusinessCell whole(Long value) {
+            return value == null ? BLANK_CELL : new BusinessCell(Kind.INTEGER, null, BigDecimal.valueOf(value), null);
+        }
+
+        /** POI stores formulas without the leading sign, so accept either spelling here. */
+        public static BusinessCell formula(String template) {
+            String normalized = template.startsWith("=") ? template.substring(1) : template;
+            return new BusinessCell(Kind.FORMULA, null, null, normalized);
+        }
+    }
+
+    @FunctionalInterface
+    public interface BusinessRowProducer {
+        void produce(BusinessRowSink sink) throws IOException;
+    }
+
+    @FunctionalInterface
+    public interface BusinessRowSink {
+        void write(List<BusinessCell> cells) throws IOException;
     }
 
     @FunctionalInterface
