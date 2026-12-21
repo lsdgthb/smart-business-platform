@@ -496,7 +496,7 @@ class ImportExportDomainIT {
             List<String> expectedHeaders = List.of(
                     "序号", "合同编号", "合同名称", "合同年度", "厂商", "最新厂商名称/集团名称/简称", "项目负责人",
                     "签署日期", "合同总价款", "支付条款", "应付金额", "已计提状态", "计提时间", "计提金额（含税）",
-                    "税额", "计提金额（不含税）", "支付状态", "支付日期", "支付金额（含税）", "税额", "支付金额（不含税）",
+                    "计提税额", "计提金额（不含税）", "支付状态", "支付日期", "支付金额（含税）", "支付税额", "支付金额（不含税）",
                     "合同到期时间", "经办人", "合同签署人", "是否自动续签", "归档状态", "合同状态", "原件份数",
                     "是否敞口", "敞口金额", "累计执行敞口金额", "请购部门", "费用归口部门", "备注", "领域分类", "信息科技投入");
             List<String> actualHeaders = new ArrayList<>();
@@ -517,6 +517,10 @@ class ImportExportDomainIT {
             assertEquals(100000.01, first.getCell(18).getNumericCellValue());
             assertEquals(10000.01, first.getCell(19).getNumericCellValue());
             assertEquals("IF(ISNUMBER(S2),MAX(0,S2-T2),\"\")", first.getCell(20).getCellFormula());
+            // 无数据的空行同样预铺公式，导出文件可直接当录入模板使用。
+            var scaffold = sheet.getRow(9);
+            assertEquals("IF(ISNUMBER(N10),MAX(0,N10-O10),\"\")", scaffold.getCell(15).getCellFormula());
+            assertEquals("IF(ISNUMBER(S10),MAX(0,S10-T10),\"\")", scaffold.getCell(20).getCellFormula());
             assertEquals("已归档", first.getCell(25).getStringCellValue());
             assertEquals("未结项", first.getCell(26).getStringCellValue());
             assertEquals(2.0, first.getCell(27).getNumericCellValue());
@@ -540,6 +544,8 @@ class ImportExportDomainIT {
             assertEquals("IF(ISNUMBER(AC2),AC2-AF2,\"\")", sheet.getRow(1).getCell(33).getCellFormula(),
                     "纳入当年预算金额 = 含税 − 核销");
             assertTrue(sheet.getDataValidations().size() >= 4, "预算下拉列需要带上数据验证");
+            assertEquals("IF(COUNT(O21:R21)=0,\"\",SUM(O21:R21))", sheet.getRow(20).getCell(13).getCellFormula(),
+                    "空行也应带上下拉与公式");
         }
 
         JsonNode rejected = uploadWorkbook(session, ImportTemplate.Module.CONTRACT, contract.getBody());

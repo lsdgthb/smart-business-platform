@@ -37,6 +37,9 @@ import org.springframework.stereotype.Service;
 public final class ExportService {
     static final int MAX_EXPORT_ROWS = XlsxCodec.MAX_ROWS - 3;
     private static final long MAX_EXPORT_NANOS = Duration.ofMinutes(2).toNanos();
+    /** 业务导出兼作录入模板：前 500 行预铺公式，下拉覆盖到 5000 行。 */
+    static final int ENTRY_FORMULA_ROWS = 500;
+    static final int ENTRY_VALIDATION_ROWS = 5_000;
     private static final Semaphore EXPORT_SLOTS = new Semaphore(2, true);
 
     private final BudgetApplicationService budgets;
@@ -139,42 +142,27 @@ public final class ExportService {
 
     /** 表头顺序与页面明细表（budgetDetailColumnDefs）一致，仅去掉纯交互的“操作”列。 */
     private List<XlsxCodec.BusinessColumn> budgetBusinessColumns(int year) {
-        return List.of(
-                XlsxCodec.BusinessColumn.text("行序号"),
-                XlsxCodec.BusinessColumn.dropdown("费用大类", dictionaryLabelsAt("BUDGET_CATEGORY", year, 1)),
-                XlsxCodec.BusinessColumn.dropdown("项目一级分类", dictionaryLabelsAt("BUDGET_CATEGORY", year, 2)),
-                XlsxCodec.BusinessColumn.dropdown("项目二级分类", dictionaryLabelsAt("BUDGET_CATEGORY", year, 3)),
-                XlsxCodec.BusinessColumn.text("项目/事项名称"),
-                XlsxCodec.BusinessColumn.text("项目内容"),
-                XlsxCodec.BusinessColumn.dropdown("信息科技投入", TECH_INVESTMENT_OPTIONS),
-                XlsxCodec.BusinessColumn.dropdown("组别", BUSINESS_GROUP_NAMES),
-                XlsxCodec.BusinessColumn.text("负责人"),
-                XlsxCodec.BusinessColumn.dropdown("存量/新增", dictionaryLabelsAt("BUDGET_STOCK_STATUS", year, 1)),
-                XlsxCodec.BusinessColumn.text("上一年度已执行金额"),
-                XlsxCodec.BusinessColumn.text("项目金额"),
-                XlsxCodec.BusinessColumn.text("立项金额"),
-                XlsxCodec.BusinessColumn.text("本年度预计支出"),
-                XlsxCodec.BusinessColumn.text("一季度"),
-                XlsxCodec.BusinessColumn.text("二季度"),
-                XlsxCodec.BusinessColumn.text("三季度"),
-                XlsxCodec.BusinessColumn.text("四季度"),
-                XlsxCodec.BusinessColumn.text("预算金额说明"),
-                XlsxCodec.BusinessColumn.dropdown("领域分类", dictionaryLabelsAt("BUDGET_IT_CATEGORY", year, 1)),
-                XlsxCodec.BusinessColumn.text("固定资产预算金额（不含税）"),
-                XlsxCodec.BusinessColumn.text("固定资产预算说明"),
-                XlsxCodec.BusinessColumn.text("固定资产执行金额"),
-                XlsxCodec.BusinessColumn.text("备注"),
-                XlsxCodec.BusinessColumn.text("合同编号"),
-                XlsxCodec.BusinessColumn.text("合同名称"),
-                XlsxCodec.BusinessColumn.dropdown("支付状态", dictionaryLabelsAt("BUDGET_PAYMENT_STATUS", year, 1)),
-                XlsxCodec.BusinessColumn.text("支付日期"),
-                XlsxCodec.BusinessColumn.text("支付金额（含税）"),
-                XlsxCodec.BusinessColumn.text("税额"),
-                XlsxCodec.BusinessColumn.text("支付金额（不含税）"),
-                XlsxCodec.BusinessColumn.text("核销金额"),
-                XlsxCodec.BusinessColumn.text("核销时间"),
-                XlsxCodec.BusinessColumn.text("纳入当年预算金额"),
-                XlsxCodec.BusinessColumn.text("预算执行备注"));
+        List<XlsxCodec.BusinessColumn> columns = textColumns(
+                "行序号", "费用大类", "项目一级分类", "项目二级分类", "项目/事项名称", "项目内容", "信息科技投入", "组别", "负责人",
+                "存量/新增", "上一年度已执行金额", "项目金额", "立项金额", "本年度预计支出", "一季度", "二季度", "三季度", "四季度",
+                "预算金额说明", "领域分类", "固定资产预算金额（不含税）", "固定资产预算说明", "固定资产执行金额", "备注",
+                "合同编号", "合同名称", "支付状态", "支付日期", "支付金额（含税）", "税额", "支付金额（不含税）",
+                "核销金额", "核销时间", "纳入当年预算金额", "预算执行备注");
+        dropdown(columns, "费用大类", dictionaryLabelsAt("BUDGET_CATEGORY", year, 1));
+        dropdown(columns, "项目一级分类", dictionaryLabelsAt("BUDGET_CATEGORY", year, 2));
+        dropdown(columns, "项目二级分类", dictionaryLabelsAt("BUDGET_CATEGORY", year, 3));
+        dropdown(columns, "信息科技投入", TECH_INVESTMENT_OPTIONS);
+        dropdown(columns, "组别", BUSINESS_GROUP_NAMES);
+        dropdown(columns, "存量/新增", dictionaryLabelsAt("BUDGET_STOCK_STATUS", year, 1));
+        dropdown(columns, "领域分类", dictionaryLabelsAt("BUDGET_IT_CATEGORY", year, 1));
+        dropdown(columns, "支付状态", dictionaryLabelsAt("BUDGET_PAYMENT_STATUS", year, 1));
+        String quarters = letter(columns, "一季度") + "{row}:" + letter(columns, "四季度") + "{row}";
+        computed(columns, "本年度预计支出", "=IF(COUNT(" + quarters + ")=0,\"\",SUM(" + quarters + "))");
+        computed(columns, "支付金额（不含税）", difference(columns, "支付金额（含税）", "税额"));
+        computed(columns, "纳入当年预算金额",
+                "=IF(ISNUMBER(" + letter(columns, "支付金额（含税）") + "{row})," + letter(columns, "支付金额（含税）")
+                        + "{row}-" + letter(columns, "核销金额") + "{row},\"\")");
+        return columns;
     }
 
     public ExportFile exportBusinessContracts(int year) {
@@ -197,43 +185,24 @@ public final class ExportService {
 
     /** 表头顺序与页面合同表（buildContractColumnDefs）一致，仅去掉纯交互的“操作”列。 */
     private List<XlsxCodec.BusinessColumn> contractBusinessColumns(int year) {
-        return List.of(
-                XlsxCodec.BusinessColumn.text("序号"),
-                XlsxCodec.BusinessColumn.text("合同编号"),
-                XlsxCodec.BusinessColumn.text("合同名称"),
-                XlsxCodec.BusinessColumn.text("合同年度"),
-                XlsxCodec.BusinessColumn.text("厂商"),
-                XlsxCodec.BusinessColumn.text("最新厂商名称/集团名称/简称"),
-                XlsxCodec.BusinessColumn.text("项目负责人"),
-                XlsxCodec.BusinessColumn.text("签署日期"),
-                XlsxCodec.BusinessColumn.text("合同总价款"),
-                XlsxCodec.BusinessColumn.text("支付条款"),
-                XlsxCodec.BusinessColumn.text("应付金额"),
-                XlsxCodec.BusinessColumn.dropdown("已计提状态", CONTRACT_ACCRUAL_STATUSES),
-                XlsxCodec.BusinessColumn.text("计提时间"),
-                XlsxCodec.BusinessColumn.text("计提金额（含税）"),
-                XlsxCodec.BusinessColumn.text("税额"),
-                XlsxCodec.BusinessColumn.text("计提金额（不含税）"),
-                XlsxCodec.BusinessColumn.dropdown("支付状态", CONTRACT_CLAUSE_PAYMENT_STATUSES),
-                XlsxCodec.BusinessColumn.text("支付日期"),
-                XlsxCodec.BusinessColumn.text("支付金额（含税）"),
-                XlsxCodec.BusinessColumn.text("税额"),
-                XlsxCodec.BusinessColumn.text("支付金额（不含税）"),
-                XlsxCodec.BusinessColumn.text("合同到期时间"),
-                XlsxCodec.BusinessColumn.text("经办人"),
-                XlsxCodec.BusinessColumn.text("合同签署人"),
-                XlsxCodec.BusinessColumn.dropdown("是否自动续签", dictionaryLabelsAt("CONTRACT_AUTO_RENEW", year, 1)),
-                XlsxCodec.BusinessColumn.dropdown("归档状态", dictionaryLabelsAt("CONTRACT_ARCHIVE_STATUS", year, 1)),
-                XlsxCodec.BusinessColumn.dropdown("合同状态", dictionaryLabelsAt("CONTRACT_STATUS", year, 1)),
-                XlsxCodec.BusinessColumn.text("原件份数"),
-                XlsxCodec.BusinessColumn.dropdown("是否敞口", dictionaryLabelsAt("CONTRACT_EXPOSURE", year, 1)),
-                XlsxCodec.BusinessColumn.text("敞口金额"),
-                XlsxCodec.BusinessColumn.text("累计执行敞口金额"),
-                XlsxCodec.BusinessColumn.text("请购部门"),
-                XlsxCodec.BusinessColumn.text("费用归口部门"),
-                XlsxCodec.BusinessColumn.text("备注"),
-                XlsxCodec.BusinessColumn.dropdown("领域分类", IT_DOMAIN_OPTIONS),
-                XlsxCodec.BusinessColumn.dropdown("信息科技投入", TECH_INVESTMENT_OPTIONS));
+        List<XlsxCodec.BusinessColumn> columns = textColumns(
+                "序号", "合同编号", "合同名称", "合同年度", "厂商", "最新厂商名称/集团名称/简称", "项目负责人", "签署日期",
+                "合同总价款", "支付条款", "应付金额", "已计提状态", "计提时间", "计提金额（含税）", "计提税额",
+                "计提金额（不含税）", "支付状态", "支付日期", "支付金额（含税）", "支付税额", "支付金额（不含税）",
+                "合同到期时间", "经办人", "合同签署人", "是否自动续签", "归档状态", "合同状态", "原件份数", "是否敞口",
+                "敞口金额", "累计执行敞口金额", "请购部门", "费用归口部门", "备注", "领域分类", "信息科技投入");
+        dropdown(columns, "已计提状态", CONTRACT_ACCRUAL_STATUSES);
+        dropdown(columns, "支付状态", CONTRACT_CLAUSE_PAYMENT_STATUSES);
+        dropdown(columns, "是否自动续签", dictionaryLabelsAt("CONTRACT_AUTO_RENEW", year, 1));
+        dropdown(columns, "归档状态", dictionaryLabelsAt("CONTRACT_ARCHIVE_STATUS", year, 1));
+        dropdown(columns, "合同状态", dictionaryLabelsAt("CONTRACT_STATUS", year, 1));
+        dropdown(columns, "是否敞口", dictionaryLabelsAt("CONTRACT_EXPOSURE", year, 1));
+        dropdown(columns, "领域分类", IT_DOMAIN_OPTIONS);
+        dropdown(columns, "信息科技投入", TECH_INVESTMENT_OPTIONS);
+        // 计提与支付两处税额在页面上同名，模板里必须可区分，否则导入无法判断列含义。
+        computed(columns, "计提金额（不含税）", difference(columns, "计提金额（含税）", "计提税额"));
+        computed(columns, "支付金额（不含税）", difference(columns, "支付金额（含税）", "支付税额"));
+        return columns;
     }
 
     private ExportFile generate(ImportTemplate template, XlsxCodec.RowProducer producer) {
@@ -241,7 +210,8 @@ public final class ExportService {
     }
 
     private ExportFile generateBusiness(String sheetName, List<XlsxCodec.BusinessColumn> columns, XlsxCodec.BusinessRowProducer producer) {
-        return generateFile(output -> codec.writeBusiness(sheetName, columns, boundedBusiness(producer), output));
+        return generateFile(output -> codec.writeBusiness(sheetName, columns, ENTRY_FORMULA_ROWS, ENTRY_VALIDATION_ROWS,
+                boundedBusiness(producer), output));
     }
 
     private ExportFile generateFile(WorkbookWriter writer) {
@@ -403,10 +373,6 @@ public final class ExportService {
 
     private List<XlsxCodec.BusinessCell> businessBudgetRow(List<XlsxCodec.BusinessColumn> columns,
             Map<String, String> expenseLabels, int serial, BudgetProjectItem project, BudgetContractDetailItem detail) {
-        String quarters = letter(columns, "一季度") + "{row}:" + letter(columns, "四季度") + "{row}";
-        String payment = letter(columns, "支付金额（含税）");
-        String tax = letter(columns, "税额");
-        String writeOff = letter(columns, "核销金额");
         return List.of(
                 whole((long) serial),
                 text(expenseLabels.getOrDefault(project.primaryCategoryCode(), "")),
@@ -422,7 +388,8 @@ public final class ExportService {
                 money(project.projectAmountCents()),
                 money(project.approvalAmountCents()),
                 // 本年度预计支出 = 四个季度之和，与页面公式保持一致，改季度金额即自动重算。
-                formula("=IF(COUNT(" + quarters + ")=0,\"\",SUM(" + quarters + "))"),
+                // 计算列直接取列定义里的公式，数据行与空白录入行共用同一份口径。
+                computedCell(columns, "本年度预计支出"),
                 money(project.quarterOneTotalCents()),
                 money(project.quarterTwoTotalCents()),
                 money(project.quarterThreeTotalCents()),
@@ -439,12 +406,10 @@ public final class ExportService {
                 date(detail == null ? null : detail.paymentDate()),
                 money(detail == null ? null : detail.paymentAmountCents()),
                 money(detail == null ? null : detail.taxAmountCents()),
-                // 支付金额（不含税）= 支付金额（含税）− 税额，缺税额时按 0 处理且不小于 0。
-                formula("=IF(ISNUMBER(" + payment + "{row}),MAX(0," + payment + "{row}-" + tax + "{row}),\"\")"),
+                computedCell(columns, "支付金额（不含税）"),
                 money(detail == null ? null : detail.writeOffAmountCents()),
                 date(detail == null ? null : detail.writeOffDate()),
-                // 纳入当年预算金额 = 支付金额（含税）− 核销金额。
-                formula("=IF(ISNUMBER(" + payment + "{row})," + payment + "{row}-" + writeOff + "{row},\"\")"),
+                computedCell(columns, "纳入当年预算金额"),
                 text(detail == null ? null : detail.executionRemarks()));
     }
 
@@ -452,10 +417,6 @@ public final class ExportService {
             ContractSheetItem contract, ContractExecutionLine line) {
         ContractMainDetails details = contract.details();
         ContractClauseTerms clause = line == null ? null : line.clause();
-        String accrualAmount = letter(columns, "计提金额（含税）");
-        String accrualTax = letter(columns, "税额", 0);
-        String paidAmount = letter(columns, "支付金额（含税）");
-        String paidTax = letter(columns, "税额", 1);
         return List.of(
                 whole((long) serial),
                 text(contract.contractNumber()),
@@ -472,14 +433,12 @@ public final class ExportService {
                 date(clause == null ? null : clause.accrualDate()),
                 money(clause == null ? null : clause.accrualAmountCents()),
                 money(clause == null ? null : clause.accrualTaxAmountCents()),
-                // 计提金额（不含税）= 计提金额（含税）− 计提税额。
-                formula("=IF(ISNUMBER(" + accrualAmount + "{row}),MAX(0," + accrualAmount + "{row}-" + accrualTax + "{row}),\"\")"),
+                computedCell(columns, "计提金额（不含税）"),
                 text(clause == null ? null : clausePaymentLabel(clause.paymentStatus())),
                 date(clause == null ? null : clause.paymentDate()),
                 money(line == null ? null : line.taxIncludedAmountCents()),
                 money(line == null ? null : line.inputTaxAmountCents()),
-                // 支付金额（不含税）= 支付金额（含税）− 税额。
-                formula("=IF(ISNUMBER(" + paidAmount + "{row}),MAX(0," + paidAmount + "{row}-" + paidTax + "{row}),\"\")"),
+                computedCell(columns, "支付金额（不含税）"),
                 date(contract.expirationDate()),
                 text(details == null ? null : details.handlerName()),
                 text(details == null ? null : details.signatoryName()),
@@ -540,19 +499,51 @@ public final class ExportService {
         return Map.copyOf(mapping);
     }
 
-    /** Excel column letter of a business export header; {@code occurrence} disambiguates repeated titles. */
-    private static String letter(List<XlsxCodec.BusinessColumn> columns, String header, int occurrence) {
-        int seen = 0;
+    /** 模板可见列的顺序由这里唯一决定，公式再按表头名回填，避免下标写死。 */
+    private static List<XlsxCodec.BusinessColumn> textColumns(String... headers) {
+        List<XlsxCodec.BusinessColumn> columns = new ArrayList<>(headers.length);
+        for (String header : headers) columns.add(XlsxCodec.BusinessColumn.text(header));
+        return columns;
+    }
+
+    private static void dropdown(List<XlsxCodec.BusinessColumn> columns, String header, List<String> options) {
+        if (options.isEmpty()) return;
+        replace(columns, header, XlsxCodec.BusinessColumn.dropdown(header, options));
+    }
+
+    private static void computed(List<XlsxCodec.BusinessColumn> columns, String header, String formulaTemplate) {
+        replace(columns, header, XlsxCodec.BusinessColumn.computed(header, formulaTemplate));
+    }
+
+    private static void replace(List<XlsxCodec.BusinessColumn> columns, String header, XlsxCodec.BusinessColumn replacement) {
         for (int index = 0; index < columns.size(); index++) {
-            if (columns.get(index).header().equals(header) && seen++ == occurrence) {
-                return CellReference.convertNumToColString(index);
-            }
+            if (columns.get(index).header().equals(header)) columns.set(index, replacement);
+        }
+    }
+
+    /** 不含税 = 含税 − 税额；税额缺省按 0，结果不小于 0，口径同前端 taxExcludedCents。 */
+    private static String difference(List<XlsxCodec.BusinessColumn> columns, String includedHeader, String taxHeader) {
+        String included = letter(columns, includedHeader);
+        String tax = letter(columns, taxHeader);
+        return "=IF(ISNUMBER(" + included + "{row}),MAX(0," + included + "{row}-" + tax + "{row}),\"\")";
+    }
+
+    /** Excel column letter of a business export header. */
+    private static String letter(List<XlsxCodec.BusinessColumn> columns, String header) {
+        for (int index = 0; index < columns.size(); index++) {
+            if (columns.get(index).header().equals(header)) return CellReference.convertNumToColString(index);
         }
         throw new IllegalStateException("Business export column not found: " + header);
     }
 
-    private static String letter(List<XlsxCodec.BusinessColumn> columns, String header) {
-        return letter(columns, header, 0);
+    private static XlsxCodec.BusinessCell computedCell(List<XlsxCodec.BusinessColumn> columns, String header) {
+        for (XlsxCodec.BusinessColumn column : columns) {
+            if (column.header().equals(header)) {
+                if (column.formula() == null) throw new IllegalStateException("Business export formula missing: " + header);
+                return XlsxCodec.BusinessCell.formula(column.formula());
+            }
+        }
+        throw new IllegalStateException("Business export column not found: " + header);
     }
 
     private static XlsxCodec.BusinessCell text(String value) {
@@ -569,10 +560,6 @@ public final class ExportService {
 
     private static XlsxCodec.BusinessCell whole(Number value) {
         return XlsxCodec.BusinessCell.whole(value == null ? null : value.longValue());
-    }
-
-    private static XlsxCodec.BusinessCell formula(String template) {
-        return XlsxCodec.BusinessCell.formula(template);
     }
 
     private String dictionaryLabel(String code, String type) {

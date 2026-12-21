@@ -115,7 +115,18 @@ public final class XlsxCodec {
      * numeric types, computed columns stay live Excel formulas and dropdown columns carry data
      * validation, so the file remains editable in Excel/WPS the same way as the web sheet.
      */
-    public void writeBusiness(String sheetName, List<BusinessColumn> columns, BusinessRowProducer producer, OutputStream output) throws IOException {
+    public void writeBusiness(String sheetName, List<BusinessColumn> columns, BusinessRowProducer producer,
+            OutputStream output) throws IOException {
+        writeBusiness(sheetName, columns, 0, 0, producer, output);
+    }
+
+    /**
+     * @param formulaRows blank rows below the data that are pre-filled with the computed columns, so a
+     *     hand-entered row recalculates without dragging formulas down.
+     * @param validationRows how far the dropdown validation reaches, covering rows the user adds later.
+     */
+    public void writeBusiness(String sheetName, List<BusinessColumn> columns, int formulaRows, int validationRows,
+            BusinessRowProducer producer, OutputStream output) throws IOException {
         if (columns.isEmpty() || columns.size() > MAX_COLUMNS) throw new IOException("XLSX column limit exceeded");
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(100)) {
             workbook.setCompressTempFiles(true);
@@ -144,9 +155,22 @@ public final class XlsxCodec {
                 if (cells.size() > columns.size()) throw new IOException("XLSX column limit exceeded");
                 writeBusinessCells(sheet.createRow(rowNumber[0]++), cells, decimalStyle, integerStyle);
             });
-            addDropdowns(workbook, sheet, columns, rowNumber[0] - 1);
+            int dataRows = rowNumber[0] - 1;
+            for (int row = dataRows + 1; row <= formulaRows && row < MAX_ROWS; row++) {
+                writeBusinessCells(sheet.createRow(rowNumber[0]++), scaffoldRow(columns), decimalStyle, integerStyle);
+            }
+            addDropdowns(workbook, sheet, columns, Math.max(dataRows, Math.min(validationRows, MAX_ROWS - 1)));
             workbook.write(output);
         }
+    }
+
+    /** A row carrying only the computed columns, used to pre-fill the manual entry area. */
+    private static List<BusinessCell> scaffoldRow(List<BusinessColumn> columns) {
+        List<BusinessCell> cells = new ArrayList<>(columns.size());
+        for (BusinessColumn column : columns) {
+            cells.add(column.formula() == null ? BusinessCell.blank() : BusinessCell.formula(column.formula()));
+        }
+        return cells;
     }
 
     private static CellStyle numberStyle(SXSSFWorkbook workbook, String format) {
@@ -221,18 +245,27 @@ public final class XlsxCodec {
 
     private static final String OPTIONS_SHEET = "Options";
 
-    /** Header of a business workbook column together with the options that make it a dropdown. */
-    public record BusinessColumn(String header, List<String> options) {
+    /**
+     * Header of a business workbook column: its title, the options that make it a dropdown, and the
+     * row-relative formula that keeps a computed column live for hand-entered rows.
+     */
+    public record BusinessColumn(String header, List<String> options, String formula) {
         public BusinessColumn {
             options = List.copyOf(options);
         }
 
         public static BusinessColumn text(String header) {
-            return new BusinessColumn(header, List.of());
+            return new BusinessColumn(header, List.of(), null);
         }
 
         public static BusinessColumn dropdown(String header, List<String> options) {
-            return new BusinessColumn(header, options);
+            return new BusinessColumn(header, options, null);
+        }
+
+        /** {@code {row}} inside the template is replaced per row, so it also works on blank rows. */
+        public static BusinessColumn computed(String header, String formulaTemplate) {
+            String normalized = formulaTemplate.startsWith("=") ? formulaTemplate.substring(1) : formulaTemplate;
+            return new BusinessColumn(header, List.of(), normalized);
         }
     }
 
