@@ -29,7 +29,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -64,8 +66,11 @@ class EditGrantServiceTest {
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
         when(userRepository.findActivePasswordHash(USER_ID)).thenReturn(Optional.of("stored-hash"));
         when(passwordEncoder.matches(anyString(), eq("stored-hash"))).thenReturn(false);
+        EditGrantPolicyRepository policyRepository = mock(EditGrantPolicyRepository.class);
+        when(policyRepository.findByUserId(any(UUID.class))).thenReturn(Optional.empty());
         EditGrantService service = new EditGrantService(
                 userRepository,
+                policyRepository,
                 passwordEncoder,
                 rateLimitProperties(),
                 Clock.fixed(Instant.parse("2026-12-08T00:00:00Z"), ZoneOffset.UTC),
@@ -80,6 +85,83 @@ class EditGrantServiceTest {
         verify(passwordEncoder, times(1)).matches(anyString(), eq("stored-hash"));
         verify(auditService, times(1)).record(
                 eq("request-1"), eq(USER_ID.toString()), eq(USER_ID.toString()), eq("EDIT_GRANT"), eq("RATE_LIMITED"));
+    }
+
+    @Test
+    void dedicatedCodeVerifiesAgainstPolicyHashAndHonoursDeadline() {
+        IamUserRepository userRepository = mock(IamUserRepository.class);
+        EditGrantPolicyRepository policyRepository = mock(EditGrantPolicyRepository.class);
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        SecurityAuditService auditService = mock(SecurityAuditService.class);
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpSession session = mock(HttpSession.class);
+        when(request.getSession(false)).thenReturn(session);
+        when(request.getSession(true)).thenReturn(session);
+        when(session.getId()).thenReturn("session-1");
+        when(request.getAttribute(RequestIdFilter.REQUEST_ID_ATTRIBUTE)).thenReturn("request-1");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        IamPrincipal principal = new IamPrincipal(
+                USER_ID, "manager", "Manager", "stored-hash", Set.of(), Set.of(), DataScopeContext.denyAll(), true);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
+        Instant deadline = Instant.parse("2026-12-09T12:00:00Z");
+        when(policyRepository.findByUserId(any(UUID.class))).thenReturn(Optional.of(
+                new EditGrantPolicy(USER_ID.value(), "code-hash", deadline)));
+        when(passwordEncoder.matches(eq("QW3RTY"), eq("code-hash"))).thenReturn(true);
+        EditGrantService service = new EditGrantService(
+                userRepository,
+                policyRepository,
+                passwordEncoder,
+                rateLimitProperties(),
+                Clock.fixed(Instant.parse("2026-12-08T00:00:00Z"), ZoneOffset.UTC),
+                new InMemoryFailureRateLimiter(Clock.fixed(Instant.parse("2026-12-08T00:00:00Z"), ZoneOffset.UTC)),
+                auditService);
+
+        EditGrant grant = null;
+        try (Password password = new Password("QW3RTY")) {
+            grant = service.grant(USER_ID, password);
+            assertEquals(deadline, grant.expiresAt());
+        }
+        verify(userRepository, times(0)).findActivePasswordHash(USER_ID);
+        verify(session).setAttribute(eq(EditGrantService.SESSION_ATTRIBUTE), grant);
+        verify(auditService).record(
+                eq("request-1"), eq(USER_ID.toString()), eq(USER_ID.toString()), eq("EDIT_GRANT"), eq("SUCCESS"));
+    }
+
+    @Test
+    void expiredDeadlineRejectsGrant() {
+        IamUserRepository userRepository = mock(IamUserRepository.class);
+        EditGrantPolicyRepository policyRepository = mock(EditGrantPolicyRepository.class);
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        SecurityAuditService auditService = mock(SecurityAuditService.class);
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpSession session = mock(HttpSession.class);
+        when(request.getSession(false)).thenReturn(session);
+        when(request.getSession(true)).thenReturn(session);
+        when(session.getId()).thenReturn("session-1");
+        when(request.getAttribute(RequestIdFilter.REQUEST_ID_ATTRIBUTE)).thenReturn("request-1");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        IamPrincipal principal = new IamPrincipal(
+                USER_ID, "manager", "Manager", "stored-hash", Set.of(), Set.of(), DataScopeContext.denyAll(), true);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
+        Instant pastDeadline = Instant.parse("2026-12-07T00:00:00Z");
+        when(policyRepository.findByUserId(any(UUID.class))).thenReturn(Optional.of(
+                new EditGrantPolicy(USER_ID.value(), "code-hash", pastDeadline)));
+        when(passwordEncoder.matches(anyString(), eq("code-hash"))).thenReturn(true);
+        EditGrantService service = new EditGrantService(
+                userRepository,
+                policyRepository,
+                passwordEncoder,
+                rateLimitProperties(),
+                Clock.fixed(Instant.parse("2026-12-08T00:00:00Z"), ZoneOffset.UTC),
+                new InMemoryFailureRateLimiter(Clock.fixed(Instant.parse("2026-12-08T00:00:00Z"), ZoneOffset.UTC)),
+                auditService);
+
+        try (Password password = new Password("QW3RTY")) {
+            BusinessException exception = assertThrows(BusinessException.class, () -> service.grant(USER_ID, password));
+            assertEquals("EDIT_GRANT_DEADLINE_PASSED", exception.code());
+        }
     }
 
     private static void grant(EditGrantService service) {

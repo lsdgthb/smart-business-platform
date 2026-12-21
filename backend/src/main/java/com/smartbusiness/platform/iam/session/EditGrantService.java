@@ -2,6 +2,7 @@ package com.smartbusiness.platform.iam.session;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.UUID;
 
 import com.smartbusiness.platform.common.api.BusinessException;
 import com.smartbusiness.platform.common.api.RequestIdFilter;
@@ -29,6 +30,7 @@ public final class EditGrantService {
     public static final String SESSION_ATTRIBUTE = EditGrantService.class.getName() + ".grant";
 
     private final IamUserRepository userRepository;
+    private final EditGrantPolicyRepository policyRepository;
     private final PasswordEncoder passwordEncoder;
     private final IamProperties properties;
     private final Clock clock;
@@ -37,12 +39,14 @@ public final class EditGrantService {
 
     public EditGrantService(
             IamUserRepository userRepository,
+            EditGrantPolicyRepository policyRepository,
             PasswordEncoder passwordEncoder,
             IamProperties properties,
             Clock clock,
             InMemoryFailureRateLimiter rateLimiter,
             SecurityAuditService auditService) {
         this.userRepository = userRepository;
+        this.policyRepository = policyRepository;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
         this.clock = clock;
@@ -59,13 +63,18 @@ public final class EditGrantService {
             throw new AccessDeniedException("Edit grant subject mismatch");
         }
         String key = "edit-grant:" + principal.userId() + ":" + sessionKey(request);
+        // 管理员已生成验证码式编辑密码的用户，改验独立密码；否则保持登录密码二次校验。
+        EditGrantPolicy policy = policyRepository.findByUserId(userId.value()).orElse(null);
+        boolean usesDedicatedCode = policy != null && policy.usesDedicatedCode();
         InMemoryFailureRateLimiter.VerificationResult verification = rateLimiter.verify(
                 key,
                 properties.getLoginRateLimit().getMaximumAttempts(),
                 properties.getLoginRateLimit().getWindow(),
-                () -> userRepository.findActivePasswordHash(userId)
-                        .map(passwordHash -> passwordEncoder.matches(password.revealForVerification(), passwordHash))
-                        .orElse(false));
+                () -> usesDedicatedCode
+                        ? passwordEncoder.matches(password.revealForVerification(), policy.codeHash())
+                        : userRepository.findActivePasswordHash(userId)
+                                .map(passwordHash -> passwordEncoder.matches(password.revealForVerification(), passwordHash))
+                                .orElse(false));
         if (verification == InMemoryFailureRateLimiter.VerificationResult.RATE_LIMITED) {
             if (rateLimiter.markRateLimitRejectionAudited(key)) {
                 auditService.record(requestId, principal.userId().toString(), principal.userId().toString(), "EDIT_GRANT", "RATE_LIMITED");
@@ -76,10 +85,25 @@ public final class EditGrantService {
             auditService.record(requestId, principal.userId().toString(), principal.userId().toString(), "EDIT_GRANT", "FAILURE");
             throw new AccessDeniedException("Edit grant denied");
         }
-        EditGrant grant = new EditGrant(userId, clock.instant().plus(properties.getEditGrant().getDuration()));
+        // 授权有效期：管理员设置了截止时间则以截止时间为准，否则用系统默认时长。
+        Instant expiresAt = policy != null && policy.grantExpiresAt() != null
+                ? policy.grantExpiresAt()
+                : clock.instant().plus(properties.getEditGrant().getDuration());
+        if (!clock.instant().isBefore(expiresAt)) {
+            auditService.record(requestId, principal.userId().toString(), principal.userId().toString(), "EDIT_GRANT", "DEADLINE_PASSED");
+            throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "EDIT_GRANT_DEADLINE_PASSED");
+        }
+        EditGrant grant = new EditGrant(userId, expiresAt);
         request.getSession(true).setAttribute(SESSION_ATTRIBUTE, grant);
         auditService.record(requestId, principal.userId().toString(), principal.userId().toString(), "EDIT_GRANT", "SUCCESS");
         return grant;
+    }
+
+    /** 编辑解锁密码来源：CODE = 验证码式独立密码；LOGIN = 登录密码。 */
+    public String editGrantMode(UUID userId) {
+        return policyRepository.findByUserId(userId)
+                .map(policy -> policy.usesDedicatedCode() ? "CODE" : "LOGIN")
+                .orElse("LOGIN");
     }
 
     public void requireValidGrant(UserId userId) {

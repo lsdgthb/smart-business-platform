@@ -80,7 +80,7 @@ public final class AuthController {
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
             securityContextRepository.saveContext(context, servletRequest, servletResponse);
-            return SessionInfo.from(principal, editGrantService.validUntil());
+            return SessionInfo.from(principal, editGrantService.validUntil(), editGrantService.editGrantMode(principal.userId().value()));
         }
     }
 
@@ -101,7 +101,7 @@ public final class AuthController {
     @GetMapping("/me")
     public SessionInfo me() {
         IamPrincipal principal = currentPrincipal();
-        return SessionInfo.from(principal, editGrantService.validUntil());
+        return SessionInfo.from(principal, editGrantService.validUntil(), editGrantService.editGrantMode(principal.userId().value()));
     }
 
     @PostMapping("/edit-grant")
@@ -151,15 +151,17 @@ public final class AuthController {
             List<String> roles,
             List<String> permissions,
             DataScopeSummary dataScope,
-            Instant editGrantExpiresAt) {
-        static SessionInfo from(IamPrincipal principal, Instant grantExpiry) {
+            Instant editGrantExpiresAt,
+            String editGrantMode) {
+        static SessionInfo from(IamPrincipal principal, Instant grantExpiry, String editGrantMode) {
             return new SessionInfo(
                     principal.userId().value(),
                     principal.displayName(),
                     principal.roles().stream().sorted().toList(),
                     principal.permissions().stream().sorted().toList(),
                     DataScopeSummary.from(principal),
-                    grantExpiry);
+                    grantExpiry,
+                    editGrantMode);
         }
     }
 

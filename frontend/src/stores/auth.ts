@@ -14,6 +14,8 @@ export interface CurrentUser {
   permissions: string[]
   dataScope: DataScopeSummary
   editGrantExpiresAt: string | null
+  /** CODE = 管理员已生成验证码式编辑密码；LOGIN = 用登录密码二次校验。 */
+  editGrantMode?: 'LOGIN' | 'CODE'
 }
 
 interface CsrfToken {
@@ -38,6 +40,7 @@ const editGrantMessages = {
   csrf: '无法建立安全请求。',
   forbidden: '当前密码验证未通过，请重试。',
   rateLimited: '操作过于频繁，请稍后再试。',
+  deadlinePassed: '管理员设置的授权截止时间已过，请联系管理员调整。',
   network: '网络连接异常，请检查网络后重试。',
   invalidResponse: '授权响应无效，请稍后重试。',
   unavailable: '暂时无法启用编辑，请稍后再试。',
@@ -134,6 +137,7 @@ export const useAuthStore = defineStore('auth', {
         if (!response.ok) {
           if (response.status === 403) throw new Error(editGrantMessages.forbidden)
           if (response.status === 429) throw new Error(editGrantMessages.rateLimited)
+          if (response.status === 422) throw new Error(editGrantMessages.deadlinePassed)
           throw new Error(editGrantMessages.unavailable)
         }
         const payload = (await response.json().catch(() => null)) as { expiresAt?: unknown } | null

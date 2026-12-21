@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { editGrantUserMessage, useAuthStore } from '@/stores/auth'
 
@@ -11,6 +11,8 @@ const error = ref('')
 const submitting = ref(false)
 const passwordInput = ref<HTMLInputElement>()
 let submittedPassword = ''
+
+const codeMode = computed(() => auth.currentUser?.editGrantMode === 'CODE')
 
 function clearPasswordInput(): void {
   password.value = ''
@@ -35,7 +37,7 @@ async function submit(): Promise<void> {
   submittedPassword = password.value
   clearPasswordInput()
   if (!submittedPassword) {
-    error.value = '请输入当前密码后继续。'
+    error.value = codeMode.value ? '请输入编辑授权码后继续。' : '请输入当前密码后继续。'
     return
   }
 
@@ -69,16 +71,17 @@ onBeforeUnmount(clearPassword)
   >
     <form class="edit-grant-card" @submit.prevent="submit">
       <h2 id="edit-grant-title">启用编辑</h2>
-      <p>为保护业务数据，请再次输入当前密码。授权仅在本次会话中短暂有效。</p>
+      <p v-if="codeMode">为保护业务数据，请输入管理员生成的编辑授权码。授权有效期由管理员设置。</p>
+      <p v-else>为保护业务数据，请再次输入当前密码。授权仅在本次会话中短暂有效。</p>
       <label>
-        当前密码
+        {{ codeMode ? '编辑授权码' : '当前密码' }}
         <input
           ref="passwordInput"
           v-model="password"
           data-testid="edit-grant-password"
           name="edit-grant-password"
-          type="password"
-          autocomplete="current-password"
+          :type="codeMode ? 'text' : 'password'"
+          :autocomplete="codeMode ? 'off' : 'current-password'"
           required
           maxlength="1024"
           :disabled="submitting"

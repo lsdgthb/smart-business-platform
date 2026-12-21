@@ -8,6 +8,7 @@ import YearManagementPage from '@/features/admin/YearManagementPage.vue'
 import UserRoleManagementPage from '@/features/admin/UserRoleManagementPage.vue'
 import AuditPage from '@/features/admin/AuditPage.vue'
 import PaymentAllocationHistoryPage from '@/features/admin/PaymentAllocationHistoryPage.vue'
+import EditGrantAdminPage from '@/features/admin/EditGrantAdminPage.vue'
 import BudgetSheetPage from '@/features/budget/BudgetSheetPage.vue'
 import ContractSheetPage from '@/features/contract/ContractSheetPage.vue'
 import IncidentListPage from '@/features/incident/IncidentListPage.vue'
@@ -45,6 +46,7 @@ const activePage = computed<Component | null>(() => {
     case 'audit': return AuditPage
     case 'imports': return ImportJobsPage
     case 'paymentAllocations': return PaymentAllocationHistoryPage
+    case 'editGrants': return EditGrantAdminPage
     default: return null
   }
 })
