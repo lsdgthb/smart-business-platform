@@ -33,6 +33,8 @@ public record BudgetDetailProjectCommand(
         String businessGroupName,
         UUID ownerId,
         String ownerName,
+        String projectContent,
+        String techInvestmentType,
         List<BudgetContractDetailCommand> contractDetails) {
 
     public BudgetDetailProjectCommand {
@@ -52,6 +54,11 @@ public record BudgetDetailProjectCommand(
         projectName = projectName == null ? "" : projectName.trim();
         businessGroupName = normalizeBusinessLabel(businessGroupName, "business group name");
         ownerName = normalizeBusinessLabel(ownerName, "owner name");
+        if (projectContent != null && projectContent.isBlank()) projectContent = null;
+        if (projectContent != null && projectContent.length() > 2000) {
+            throw new IllegalArgumentException("Budget project content cannot exceed 2000 characters");
+        }
+        techInvestmentType = normalizeBusinessLabel(techInvestmentType, "tech investment type");
         contractDetails = contractDetails == null ? List.of() : List.copyOf(contractDetails);
         if (contractDetails.size() > 1_000) {
             throw new IllegalArgumentException("A budget project cannot contain more than 1000 contract details");

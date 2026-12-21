@@ -660,6 +660,8 @@ export type BudgetDetailProjectUpsertRequest = {
     version?: Version | null;
     modelVersion: BudgetModelVersion;
     projectName: string;
+    projectContent?: string | null;
+    techInvestmentType?: string | null;
     primaryCategoryCode: DictionaryCode;
     secondaryCategoryCode?: NullableDictionaryCode;
     itCategoryCode?: NullableDictionaryCode;
@@ -698,6 +700,7 @@ export type BudgetContractDetailUpsertRequest = {
     paymentStatusCode: 'PAID' | 'ACCRUED';
     paymentDate?: string | null;
     paymentAmountCents?: NonnegativeMoneyAmount | null;
+    taxAmountCents?: NonnegativeMoneyAmount | null;
     writeOffAmountCents?: NonnegativeMoneyAmount | null;
     writeOffDate?: string | null;
     executionRemarks?: string | null;
@@ -760,6 +763,8 @@ export type BudgetProject = {
     year: FiscalYearNumber;
     modelVersion: BudgetModelVersion;
     projectName: string;
+    projectContent?: string | null;
+    techInvestmentType?: string | null;
     primaryCategoryCode: DictionaryCode;
     secondaryCategoryCode?: NullableDictionaryCode;
     itCategoryCode?: NullableDictionaryCode;
@@ -834,6 +839,8 @@ export type BudgetContractDetail = {
     paymentStatusCode: 'PAID' | 'ACCRUED';
     paymentDate?: string | null;
     paymentAmountCents?: NonnegativeMoneyAmount | null;
+    taxAmountCents?: NonnegativeMoneyAmount | null;
+    readonly paymentAmountExcludingTaxCents?: NonnegativeMoneyAmount | null;
     writeOffAmountCents?: NonnegativeMoneyAmount | null;
     writeOffDate?: string | null;
     readonly includedInAnnualBudgetCents: NonnegativeMoneyAmount;

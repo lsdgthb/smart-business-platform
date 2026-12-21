@@ -12,7 +12,7 @@ import type { SheetConflictDetail } from '@/stores/sheetDraft'
 import { useAuthStore } from '@/stores/auth'
 import { formatYuanAmount } from '@/utils/money'
 import BudgetContractSelectDialog from './BudgetContractSelectDialog.vue'
-import { budgetDetailColumnDefs, BUSINESS_GROUP_NAMES, enumOptions, IT_CATEGORY_LABELS, PAYMENT_STATUS_LABELS, STOCK_STATUS_LABELS } from './budgetColumns'
+import { budgetDetailColumnDefs, BUSINESS_GROUP_NAMES, enumOptions, IT_CATEGORY_LABELS, PAYMENT_STATUS_LABELS, STOCK_STATUS_LABELS, TECH_INVESTMENT_OPTIONS } from './budgetColumns'
 import { buildBudgetDetailGridRows, listBudgetCategoryBranches, normalizeBudgetProjectCategories, type BudgetCategoryBranch, type BudgetDetailGridRow } from './budgetRows'
 import { ApiProblemError, fetchBudgetDetailServerRows, saveBudgetDetailProjects, type BudgetWarning } from './budgetApi'
 import { budgetDetailEditableFields, budgetProjectEditableFields, useBudgetDetailDraft } from './useBudgetDetailDraft'
@@ -133,6 +133,9 @@ const clipboardColumns: SheetClipboardColumn<BudgetDetailGridRow>[] = [
   { field: 'primaryCategoryCode', label: '项目一级分类', kind: 'dictionary', readOnly: true },
   { field: 'secondaryCategoryCode', label: '项目二级分类', kind: 'dictionary', readOnly: true, nullable: true },
   { field: 'projectName', label: '项目/事项名称', kind: 'text', projectScoped: true },
+  { field: 'projectContent', label: '项目内容', kind: 'text', nullable: true, projectScoped: true },
+  { field: 'techInvestmentType', label: '信息科技投入', kind: 'text', nullable: true, projectScoped: true,
+    inPlaceControl: true, enumOptions: TECH_INVESTMENT_OPTIONS.map((name) => ({ value: name, label: name })) },
   { field: 'businessGroupName', label: '组别', kind: 'text', nullable: true, projectScoped: true,
     enumOptions: BUSINESS_GROUP_NAMES.map((name) => ({ value: name, label: name })) },
   { field: 'ownerName', label: '负责人', kind: 'text', nullable: true, projectScoped: true },
@@ -147,7 +150,7 @@ const clipboardColumns: SheetClipboardColumn<BudgetDetailGridRow>[] = [
   { field: 'quarterThreeTotalCents', label: '三季度', kind: 'money', nullable: true, projectScoped: true },
   { field: 'quarterFourTotalCents', label: '四季度', kind: 'money', nullable: true, projectScoped: true },
   { field: 'budgetAmountDescription', label: '预算金额说明', kind: 'text', nullable: true, projectScoped: true },
-  { field: 'itCategoryCode', label: 'IT 分类', kind: 'dictionary', nullable: true, projectScoped: true,
+  { field: 'itCategoryCode', label: '领域分类', kind: 'dictionary', nullable: true, projectScoped: true,
     dictionaryValues: Object.keys(IT_CATEGORY_LABELS), enumOptions: enumOptions(IT_CATEGORY_LABELS), inPlaceControl: true },
   { field: 'fixedAssetBudgetExcludingTaxCents', label: '固定资产预算金额（不含税）', kind: 'money', nullable: true, projectScoped: true },
   { field: 'fixedAssetBudgetDescription', label: '固定资产预算说明', kind: 'text', nullable: true, projectScoped: true },
@@ -159,7 +162,9 @@ const clipboardColumns: SheetClipboardColumn<BudgetDetailGridRow>[] = [
     dictionaryLabels: { 已支付: 'PAID', 已计提: 'ACCRUED' }, enumOptions: enumOptions(PAYMENT_STATUS_LABELS),
     inPlaceControl: true, isEditable: (row) => !!row.detailId },
   { field: 'paymentDate', label: '支付日期', kind: 'date', nullable: true, inPlaceControl: true, isEditable: (row) => !!row.detailId },
-  { field: 'paymentAmountCents', label: '支付金额', kind: 'money', nullable: true, isEditable: (row) => !!row.detailId },
+  { field: 'paymentAmountCents', label: '支付金额（含税）', kind: 'money', nullable: true, isEditable: (row) => !!row.detailId },
+  { field: 'taxAmountCents', label: '税额', kind: 'money', nullable: true, isEditable: (row) => !!row.detailId },
+  { field: 'paymentAmountExcludingTaxCents', label: '支付金额（不含税）', kind: 'money', readOnly: true },
   { field: 'includedInAnnualBudgetCents', label: '纳入当年预算金额', kind: 'money', readOnly: true },
   { field: 'writeOffAmountCents', label: '核销金额', kind: 'money', nullable: true, isEditable: (row) => !!row.detailId },
   { field: 'writeOffDate', label: '核销时间', kind: 'date', nullable: true, inPlaceControl: true, isEditable: (row) => !!row.detailId },
@@ -178,6 +183,7 @@ const businessErrors: Record<string, string> = {
   BUDGET_PRIMARY_CATEGORY_INVALID: '预算一级分类无效或不可用，请刷新后重试。',
   BUDGET_CATEGORY_SECONDARY_REQUIRED: '该一级分类必须填写二级分类，请补全后保存。',
   BUDGET_DETAIL_PAYMENT_STATUS_INVALID: '支付状态只能选择“已支付”或“已计提”，请修正后保存。',
+  BUDGET_TAX_EXCEEDS_PAYMENT: '税额不能大于支付金额（含税），也不能在未填含税金额时单独填写。',
   BUDGET_AMOUNT_OUT_OF_RANGE: '支付金额超出可保存范围，请检查金额后重试。',
   BUDGET_PROJECT_NOT_FOUND: '预算项目已不存在或已被他人修改，请刷新后重试。',
   DUPLICATE_BUDGET_PROJECT_IN_BATCH: '一次保存中出现了重复的预算项目，请刷新页面后重试。',

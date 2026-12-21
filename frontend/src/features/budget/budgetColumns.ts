@@ -84,6 +84,17 @@ export const IT_CATEGORY_LABELS: Record<string, string> = {
 export const STOCK_STATUS_LABELS: Record<string, string> = { STOCK_EXISTING: '存量', STOCK_NEW: '新增' }
 export const BUSINESS_GROUP_NAMES = ['数字租赁组', 'AI应用组', '数据组', '应用运维组', 'pmo组', '保障组']
 export const PAYMENT_STATUS_LABELS: Record<string, string> = { PAID: '已支付', ACCRUED: '已计提' }
+/** 信息科技投入分类（直接存文本，与监管口径一致）。 */
+export const TECH_INVESTMENT_OPTIONS = [
+  '1-本年度基础设施建设投入',
+  '2-本年度电子设备采购投入',
+  '3-本年度软件采购投入',
+  '4-本年度系统开发项目投入',
+  '5-本年度系统运维投入',
+  '6-本年度信息科技咨询投入',
+  '7-本年度信息科技人力资源费用',
+  '8-本年度其他投入',
+] as const
 export const enumOptions = (labels: Record<string, string>) =>
   Object.entries(labels).map(([value, label]) => ({ value, label }))
 const dictionaryLabel = (labels: Record<string, string>) =>
@@ -171,6 +182,11 @@ export const budgetDetailColumnDefs: DetailColumn[] = [
     ...editableProject, field: 'projectName', headerName: '项目/事项名称', pinned: 'left', width: 156,
     cellClass: 'sheet-group sheet-project',
   },
+  { ...editableProject, field: 'projectContent', headerName: '项目内容', width: 170 },
+  {
+    ...editableProject, field: 'techInvestmentType', headerName: '信息科技投入', width: 190,
+    cellEditor: 'agSelectCellEditor', cellEditorParams: { values: TECH_INVESTMENT_OPTIONS },
+  },
   {
     ...editableProject, field: 'businessGroupName', headerName: '组别', width: 118,
     cellEditor: 'agSelectCellEditor', cellEditorParams: { values: BUSINESS_GROUP_NAMES },
@@ -191,7 +207,7 @@ export const budgetDetailColumnDefs: DetailColumn[] = [
   projectMoney('quarterFourTotalCents', '四季度', 105),
   { ...editableProject, field: 'budgetAmountDescription', headerName: '预算金额说明', width: 145 },
   {
-    ...editableProject, field: 'itCategoryCode', headerName: 'IT 分类', width: 145,
+    ...editableProject, field: 'itCategoryCode', headerName: '领域分类', width: 145,
     cellEditor: 'agSelectCellEditor', cellEditorParams: { values: Object.keys(IT_CATEGORY_LABELS) },
     valueFormatter: dictionaryLabel(IT_CATEGORY_LABELS),
   },
@@ -210,7 +226,9 @@ export const budgetDetailColumnDefs: DetailColumn[] = [
     field: 'paymentDate', headerName: '支付日期', width: 120, editable: detailEditable, sortable: true,
     filter: DateRangeFilter,
   },
-  detailMoney('paymentAmountCents', '支付金额'),
+  detailMoney('paymentAmountCents', '支付金额（含税）', false, 135),
+  detailMoney('taxAmountCents', '税额', false, 105),
+  detailMoney('paymentAmountExcludingTaxCents', '支付金额（不含税）', true, 145),
   detailMoney('writeOffAmountCents', '核销金额'),
   {
     field: 'writeOffDate', headerName: '核销时间', width: 120, editable: detailEditable, sortable: true,

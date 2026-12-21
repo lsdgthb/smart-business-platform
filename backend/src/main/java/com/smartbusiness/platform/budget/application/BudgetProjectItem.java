@@ -14,6 +14,8 @@ public record BudgetProjectItem(
         int year,
         BudgetModelVersion modelVersion,
         String projectName,
+        String projectContent,
+        String techInvestmentType,
         String primaryCategoryCode,
         String secondaryCategoryCode,
         String itCategoryCode,

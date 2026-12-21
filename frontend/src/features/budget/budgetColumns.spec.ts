@@ -8,17 +8,20 @@ describe('budgetDetailColumnDefs', () => {
     const columns = budgetDetailColumnDefs
     const fields = columns.map((column) => column.field ?? column.colId)
 
-    expect(fields.slice(-8)).toEqual([
-      'paymentStatusCode', 'paymentDate', 'paymentAmountCents', 'writeOffAmountCents',
-      'writeOffDate', 'includedInAnnualBudgetCents', 'executionRemarks', 'actions',
+    expect(fields.slice(-10)).toEqual([
+      'paymentStatusCode', 'paymentDate', 'paymentAmountCents', 'taxAmountCents', 'paymentAmountExcludingTaxCents',
+      'writeOffAmountCents', 'writeOffDate', 'includedInAnnualBudgetCents', 'executionRemarks', 'actions',
     ])
     expect(columns.at(-1)).toMatchObject({ colId: 'actions', headerName: '操作', editable: false })
     for (const field of [
       'expenseCategoryCode', 'primaryCategoryCode', 'secondaryCategoryCode',
       'annualExpectedExpenditureCents', 'contractNumber', 'contractName', 'includedInAnnualBudgetCents',
+      'paymentAmountExcludingTaxCents',
     ]) {
       expect(columns.find((column) => (column.field ?? column.colId) === field)?.editable).toBe(false)
     }
+    expect(columns.find((column) => column.field === 'paymentAmountCents')?.headerName).toBe('支付金额（含税）')
+    expect(columns.find((column) => column.field === 'taxAmountCents')?.headerName).toBe('税额')
   })
 
   it('项目金额已接入独立字段，项目字段纵向合并而明细字段逐行编辑', () => {
@@ -33,16 +36,18 @@ describe('budgetDetailColumnDefs', () => {
     expect(columns.find((column) => column.field === 'paymentDate')).toMatchObject({ filter: DateRangeFilter })
   })
 
-  it('按原型列序展示组别、负责人、存量状态，IT 分类位于预算金额说明之后', () => {
+  it('项目内容/信息科技投入紧随项目名称，组别负责人存量随后，领域分类位于预算金额说明之后', () => {
     const columns = budgetDetailColumnDefs
     const fields = columns.map((column) => column.field ?? column.colId)
-    expect(fields.slice(5, 8)).toEqual([
+    expect(fields.slice(4, 10)).toEqual([
+      'projectName', 'projectContent', 'techInvestmentType',
       'businessGroupName', 'ownerName', 'stockStatusCode',
     ])
-    // IT 分类在预算金额说明之后、固定资产预算金额之前
+    // 领域分类在预算金额说明之后、固定资产预算金额之前
     expect(fields[fields.indexOf('budgetAmountDescription') + 1]).toBe('itCategoryCode')
 
     const itCategory = columns.find((column) => column.field === 'itCategoryCode')!
+    expect(itCategory.headerName).toBe('领域分类')
     const stockStatus = columns.find((column) => column.field === 'stockStatusCode')!
     const format = (column: typeof itCategory, value: string) =>
       (column.valueFormatter as (params: { value: string }) => string)({ value })

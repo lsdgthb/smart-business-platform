@@ -242,9 +242,16 @@ function quarterSumCents(...quarters: Array<string | null | undefined>): string 
   return quarters.reduce((sum, value) => sum + centsValue(value), 0n).toString()
 }
 
-/** 纳入当年预算金额 = 支付金额 − 核销金额（本地实时计算，保存后仍以服务器公式为准）。 */
+/** 纳入当年预算金额 = 支付金额（含税） − 核销金额（本地实时计算，保存后仍以服务器公式为准）。 */
 function includedCents(payment: string | null | undefined, writeOff: string | null | undefined): string {
   return (centsValue(payment) - centsValue(writeOff)).toString()
+}
+
+/** 支付金额（不含税） = 支付金额（含税） − 税额；无含税金额时留空。 */
+function excludingTaxCents(payment: string | null | undefined, tax: string | null | undefined): string | null {
+  if (payment == null || payment === '') return null
+  const value = centsValue(payment) - centsValue(tax)
+  return (value < 0n ? 0n : value).toString()
 }
 
 export function buildBudgetDetailGridRows(
@@ -310,6 +317,7 @@ export function buildBudgetDetailGridRows(
           contractName: unavailable ? '已关联（信息暂不可用）' : detail.contractName,
           annualExpectedExpenditureCents: annualExpected,
           includedInAnnualBudgetCents: includedCents(detail.paymentAmountCents, detail.writeOffAmountCents),
+          paymentAmountExcludingTaxCents: excludingTaxCents(detail.paymentAmountCents, detail.taxAmountCents),
           addDetail: allowInsert && project.modelVersion === 'DETAIL' && detailIndex === 0,
           rowEditable: project.modelVersion === 'DETAIL',
         })

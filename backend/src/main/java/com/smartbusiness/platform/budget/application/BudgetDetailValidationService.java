@@ -52,6 +52,11 @@ public final class BudgetDetailValidationService {
             if (!DETAIL_PAYMENT_STATUSES.contains(detail.paymentStatusCode())) {
                 throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "BUDGET_DETAIL_PAYMENT_STATUS_INVALID");
             }
+            // 不含税金额 = 含税 − 税额，税额不能超过含税金额，也不能在缺少含税金额时单独填写。
+            if (detail.taxAmountCents() != null && (detail.paymentAmountCents() == null
+                    || detail.taxAmountCents().value() > detail.paymentAmountCents().value())) {
+                throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "BUDGET_TAX_EXCEEDS_PAYMENT");
+            }
         }
     }
 }

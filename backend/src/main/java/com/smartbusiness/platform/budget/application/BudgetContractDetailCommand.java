@@ -14,6 +14,7 @@ public record BudgetContractDetailCommand(
         String paymentStatusCode,
         LocalDate paymentDate,
         MoneyCents paymentAmountCents,
+        MoneyCents taxAmountCents,
         MoneyCents writeOffAmountCents,
         LocalDate writeOffDate,
         String executionRemarks,

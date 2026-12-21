@@ -16,6 +16,8 @@ public record BudgetContractDetailItem(
         String paymentStatusCode,
         LocalDate paymentDate,
         MoneyCents paymentAmountCents,
+        MoneyCents taxAmountCents,
+        MoneyCents paymentAmountExcludingTaxCents,
         MoneyCents writeOffAmountCents,
         LocalDate writeOffDate,
         MoneyCents includedInAnnualBudgetCents,

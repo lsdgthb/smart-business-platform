@@ -34,10 +34,11 @@ public final class SubmittedEditableCellCounter {
             "projectAmountCents", "approvalAmountCents", "quarterOneTotalCents", "quarterTwoTotalCents",
             "quarterThreeTotalCents", "quarterFourTotalCents", "budgetAmountDescription",
             "fixedAssetBudgetExcludingTaxCents", "fixedAssetBudgetDescription", "fixedAssetExecutedCents",
-            "remarks", "active", "departmentId", "businessGroupId", "businessGroupName", "ownerId", "ownerName");
+            "remarks", "active", "departmentId", "businessGroupId", "businessGroupName", "ownerId", "ownerName",
+            "projectContent", "techInvestmentType");
     private static final Set<String> BUDGET_CONTRACT_DETAIL_PROPERTIES = Set.of(
             "contractFiscalYear", "contractId", "paymentStatusCode", "paymentDate", "paymentAmountCents",
-            "writeOffAmountCents", "writeOffDate", "executionRemarks", "active");
+            "taxAmountCents", "writeOffAmountCents", "writeOffDate", "executionRemarks", "active");
 
     private SubmittedEditableCellCounter() {
     }

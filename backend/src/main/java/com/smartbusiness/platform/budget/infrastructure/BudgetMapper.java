@@ -15,7 +15,8 @@ import org.apache.ibatis.annotations.Update;
 public interface BudgetMapper {
 
     String PROJECT_COLUMNS = """
-            p.id, p.fiscal_year, p.project_name, p.primary_category_code, p.secondary_category_code,
+            p.id, p.fiscal_year, p.project_name, p.project_content, p.tech_investment_type,
+            p.primary_category_code, p.secondary_category_code,
             p.project_start_date, p.expected_acceptance_date, p.annual_expected_expenditure_cents,
             p.quarter_one_total_cents, p.quarter_two_total_cents, p.quarter_three_total_cents, p.quarter_four_total_cents,
             p.total_cents, p.last_year_accrual_cents, p.current_year_accrual_cents, p.current_year_budget_cents,
@@ -56,7 +57,7 @@ public interface BudgetMapper {
 
     @Select({"<script>",
             "SELECT id, budget_fiscal_year, budget_project_id, contract_fiscal_year, contract_id,",
-            "payment_status_code, payment_date, payment_amount_cents, write_off_amount_cents,",
+            "payment_status_code, payment_date, payment_amount_cents, tax_amount_cents, write_off_amount_cents,",
             "write_off_date, execution_remarks, active, version",
             "FROM budget_contract_detail WHERE budget_project_id IN",
             "<foreach collection='projectIds' item='id' open='(' separator=',' close=')'>#{id}</foreach>",
@@ -295,7 +296,8 @@ public interface BudgetMapper {
 
     @Insert("""
             INSERT INTO budget_project (
-                id, fiscal_year, model_version, project_name, primary_category_code, secondary_category_code,
+                id, fiscal_year, model_version, project_name, project_content, tech_investment_type,
+                primary_category_code, secondary_category_code,
                 it_category_code, stock_status_code,
                 previous_year_executed_cents, project_amount_cents, approval_amount_cents,
                 annual_expected_expenditure_cents, quarter_one_total_cents, quarter_two_total_cents,
@@ -304,7 +306,8 @@ public interface BudgetMapper {
                 remarks, active, department_id, business_group_id, business_group_name, owner_id, owner_name, version,
                 created_at, created_by, updated_at, updated_by)
             VALUES (
-                #{id}, #{year}, #{modelVersion}, #{projectName}, #{primaryCategoryCode}, #{secondaryCategoryCode},
+                #{id}, #{year}, #{modelVersion}, #{projectName}, #{projectContent}, #{techInvestmentType},
+                #{primaryCategoryCode}, #{secondaryCategoryCode},
                 #{itCategoryCode}, #{stockStatusCode},
                 #{previousYearExecutedCents}, #{projectAmountCents}, #{approvalAmountCents},
                 #{annualExpectedExpenditureCents}, #{quarterOneTotalCents}, #{quarterTwoTotalCents},
@@ -319,6 +322,7 @@ public interface BudgetMapper {
     @Update("""
             UPDATE budget_project SET
                 model_version = #{modelVersion}, project_name = #{projectName},
+                project_content = #{projectContent}, tech_investment_type = #{techInvestmentType},
                 primary_category_code = #{primaryCategoryCode}, secondary_category_code = #{secondaryCategoryCode},
                 it_category_code = #{itCategoryCode}, stock_status_code = #{stockStatusCode},
                 previous_year_executed_cents = #{previousYearExecutedCents},
@@ -398,12 +402,12 @@ public interface BudgetMapper {
     @Insert("""
             INSERT INTO budget_contract_detail (
                 id, budget_fiscal_year, budget_project_id, contract_fiscal_year, contract_id,
-                payment_status_code, payment_date, payment_amount_cents, write_off_amount_cents,
+                payment_status_code, payment_date, payment_amount_cents, tax_amount_cents, write_off_amount_cents,
                 write_off_date, execution_remarks, active, version,
                 created_at, created_by, updated_at, updated_by)
             VALUES (
                 #{id}, #{year}, #{projectId}, #{contractFiscalYear}, #{contractId},
-                #{paymentStatusCode}, #{paymentDate}, #{paymentAmountCents}, #{writeOffAmountCents},
+                #{paymentStatusCode}, #{paymentDate}, #{paymentAmountCents}, #{taxAmountCents}, #{writeOffAmountCents},
                 #{writeOffDate}, #{executionRemarks}, #{active}, 0,
                 UTC_TIMESTAMP(6), #{actorId}, UTC_TIMESTAMP(6), #{actorId})
             """)
@@ -413,7 +417,7 @@ public interface BudgetMapper {
             UPDATE budget_contract_detail SET
                 contract_fiscal_year = #{contractFiscalYear}, contract_id = #{contractId},
                 payment_status_code = #{paymentStatusCode}, payment_date = #{paymentDate},
-                payment_amount_cents = #{paymentAmountCents}, write_off_amount_cents = #{writeOffAmountCents},
+                payment_amount_cents = #{paymentAmountCents}, tax_amount_cents = #{taxAmountCents}, write_off_amount_cents = #{writeOffAmountCents},
                 write_off_date = #{writeOffDate}, execution_remarks = #{executionRemarks}, active = #{active},
                 version = version + 1, updated_at = UTC_TIMESTAMP(6), updated_by = #{actorId}
             WHERE id = #{id} AND budget_fiscal_year = #{year} AND budget_project_id = #{projectId}

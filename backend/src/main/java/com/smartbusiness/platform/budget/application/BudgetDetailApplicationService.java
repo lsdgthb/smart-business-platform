@@ -364,7 +364,7 @@ public class BudgetDetailApplicationService {
             merged.put(entry.getKey(), new BudgetContractDetailCommand(
                     entry.getKey(), longValue(row, "version"), intValue(row, "contract_fiscal_year"),
                     UUID.fromString(stringValue(row, "contract_id")), stringValue(row, "payment_status_code"),
-                    null, moneyValue(row, "payment_amount_cents"), moneyValue(row, "write_off_amount_cents"),
+                    null, moneyValue(row, "payment_amount_cents"), null, moneyValue(row, "write_off_amount_cents"),
                     null, null, boolValue(row, "active")));
         }
         for (PreparedDetail detail : submitted) {
@@ -382,8 +382,8 @@ public class BudgetDetailApplicationService {
             BudgetContractDetailCommand formulaInput = new BudgetContractDetailCommand(
                     id, command.version() == null ? 0L : command.version(), command.contractFiscalYear(),
                     command.contractId(), command.paymentStatusCode(), command.paymentDate(),
-                    command.paymentAmountCents(), command.writeOffAmountCents(), command.writeOffDate(),
-                    command.executionRemarks(), command.active());
+                    command.paymentAmountCents(), command.taxAmountCents(), command.writeOffAmountCents(),
+                    command.writeOffDate(), command.executionRemarks(), command.active());
             prepared.add(new PreparedDetail(id, command, formulaInput));
         }
         return List.copyOf(prepared);
@@ -400,6 +400,8 @@ public class BudgetDetailApplicationService {
         values.put("year", year);
         values.put("modelVersion", BudgetModelVersion.DETAIL.name());
         values.put("projectName", command.projectName().trim());
+        values.put("projectContent", command.projectContent());
+        values.put("techInvestmentType", command.techInvestmentType());
         values.put("primaryCategoryCode", command.primaryCategoryCode());
         values.put("secondaryCategoryCode", command.secondaryCategoryCode());
         values.put("itCategoryCode", command.itCategoryCode());
@@ -453,6 +455,7 @@ public class BudgetDetailApplicationService {
         values.put("paymentStatusCode", command.paymentStatusCode());
         values.put("paymentDate", command.paymentDate());
         values.put("paymentAmountCents", money(command.paymentAmountCents()));
+        values.put("taxAmountCents", money(command.taxAmountCents()));
         values.put("writeOffAmountCents", money(command.writeOffAmountCents()));
         values.put("writeOffDate", command.writeOffDate());
         values.put("executionRemarks", command.executionRemarks());

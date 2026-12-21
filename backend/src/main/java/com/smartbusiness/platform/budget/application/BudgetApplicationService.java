@@ -366,6 +366,7 @@ public class BudgetApplicationService {
             return new BudgetProjectItem(
                     UUID.fromString(projectId), intValue(row, "fiscal_year"),
                     BudgetModelVersion.valueOf(stringValue(row, "model_version")), stringValue(row, "project_name"),
+                    stringValue(row, "project_content"), stringValue(row, "tech_investment_type"),
                     stringValue(row, "primary_category_code"), stringValue(row, "secondary_category_code"),
                     stringValue(row, "it_category_code"), stringValue(row, "stock_status_code"),
                     localDate(row, "project_start_date"), localDate(row, "expected_acceptance_date"),
@@ -394,7 +395,7 @@ public class BudgetApplicationService {
                 UUID.fromString(stringValue(row, "id")), longValue(row, "version"),
                 intValue(row, "contract_fiscal_year"), UUID.fromString(stringValue(row, "contract_id")),
                 stringValue(row, "payment_status_code"), localDate(row, "payment_date"),
-                cents(row, "payment_amount_cents"), cents(row, "write_off_amount_cents"),
+                cents(row, "payment_amount_cents"), cents(row, "tax_amount_cents"), cents(row, "write_off_amount_cents"),
                 localDate(row, "write_off_date"), stringValue(row, "execution_remarks"), boolValue(row, "active")))
                 .toList();
         BudgetDetailFormula.FormulaResult formula = BudgetDetailFormula.calculate(formulaInputs);
@@ -404,9 +405,13 @@ public class BudgetApplicationService {
             BudgetContractDisplayResolver.ContractKey key = new BudgetContractDisplayResolver.ContractKey(
                     intValue(row, "contract_fiscal_year"), UUID.fromString(stringValue(row, "contract_id")));
             BudgetContractDisplayResolver.ContractDisplay display = displays.get(key);
+            MoneyCents payment = cents(row, "payment_amount_cents");
+            MoneyCents tax = cents(row, "tax_amount_cents");
+            MoneyCents excludingTax = payment == null ? null
+                    : MoneyCents.of(payment.value() - (tax == null ? 0 : tax.value()));
             items.add(new BudgetContractDetailItem(id, longValue(row, "version"), key.fiscalYear(), key.contractId(),
                     stringValue(row, "payment_status_code"), localDate(row, "payment_date"),
-                    cents(row, "payment_amount_cents"), cents(row, "write_off_amount_cents"),
+                    payment, tax, excludingTax, cents(row, "write_off_amount_cents"),
                     localDate(row, "write_off_date"), formula.includedFor(id), stringValue(row, "execution_remarks"),
                     boolValue(row, "active"), display.status(), display.contractNumber(), display.contractName()));
         }

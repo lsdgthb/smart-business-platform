@@ -8,7 +8,7 @@ export const budgetChangedProjectLimitMessage =
   '一次最多保存 100 个预算项目。请撤销部分修改、放弃草稿，或先保存当前 100 个项目后再继续。'
 
 export const budgetProjectEditableFields = new Set([
-  'projectName', 'itCategoryCode', 'businessGroupName', 'ownerName', 'stockStatusCode',
+  'projectName', 'projectContent', 'techInvestmentType', 'itCategoryCode', 'businessGroupName', 'ownerName', 'stockStatusCode',
   'previousYearExecutedCents', 'projectAmountCents', 'approvalAmountCents', 'quarterOneTotalCents',
   'quarterTwoTotalCents', 'quarterThreeTotalCents', 'quarterFourTotalCents', 'budgetAmountDescription',
   'fixedAssetBudgetExcludingTaxCents', 'fixedAssetBudgetDescription', 'fixedAssetExecutedCents', 'remarks',
@@ -16,7 +16,7 @@ export const budgetProjectEditableFields = new Set([
 ] as const)
 
 export const budgetDetailEditableFields = new Set([
-  'paymentStatusCode', 'paymentDate', 'paymentAmountCents', 'writeOffAmountCents', 'writeOffDate',
+  'paymentStatusCode', 'paymentDate', 'paymentAmountCents', 'taxAmountCents', 'writeOffAmountCents', 'writeOffDate',
   'executionRemarks', 'active',
 ] as const)
 
@@ -62,6 +62,8 @@ function createProject(input: NewBudgetProjectInput): BudgetProject {
     year: input.year,
     modelVersion: 'DETAIL',
     projectName: input.projectName,
+    projectContent: null,
+    techInvestmentType: null,
     primaryCategoryCode: input.primaryCategoryCode,
     secondaryCategoryCode: input.secondaryCategoryCode,
     annualExpectedExpenditureCents: '0',
@@ -92,6 +94,8 @@ function createDetail(option: ContractOption): BudgetContractDetail {
     paymentStatusCode: 'ACCRUED',
     paymentDate: null,
     paymentAmountCents: null,
+    taxAmountCents: null,
+    paymentAmountExcludingTaxCents: null,
     writeOffAmountCents: null,
     writeOffDate: null,
     includedInAnnualBudgetCents: '0',

@@ -388,14 +388,17 @@ public class ImportService {
         }
         return new BudgetDetailProjectCommand(source.id(), source.version(), modelVersion,
                 required(root, "projectName"), required(root, "primaryCategoryCode"), blank(root, "secondaryCategoryCode"),
-                blank(root, "itCategoryCode"), blank(root, "stockStatusCode"), money(root, "previousYearExecuted", MoneyUnit.YUAN),
+                blank(root, "itCategoryCode"), blank(root, "stockStatusCode"),
+                money(root, "previousYearExecuted", MoneyUnit.YUAN),
                 money(root, "projectAmount", MoneyUnit.YUAN), money(root, "approvalAmount", MoneyUnit.YUAN),
                 money(root, "quarterOneTotal", MoneyUnit.YUAN), money(root, "quarterTwoTotal", MoneyUnit.YUAN),
                 money(root, "quarterThreeTotal", MoneyUnit.YUAN), money(root, "quarterFourTotal", MoneyUnit.YUAN),
                 blank(root, "budgetAmountDescription"), money(root, "fixedAssetBudgetExcludingTax", MoneyUnit.YUAN),
                 blank(root, "fixedAssetBudgetDescription"), money(root, "fixedAssetExecuted", MoneyUnit.YUAN),
                 blank(root, "remarks"), bool(root, "active"), uuid(root, "departmentId"), uuid(root, "businessGroupId"),
-                blank(root, "businessGroupName"), uuid(root, "ownerId"), blank(root, "ownerName"), details);
+                blank(root, "businessGroupName"), uuid(root, "ownerId"), blank(root, "ownerName"),
+                // V3 工作簿模板暂无项目内容/信息科技投入/税额列，导入时置空，可在页面补填。
+                null, null, details);
     }
 
     private static void assertDetailBudgetRootConsistency(List<StagingRow> rows, Map<String, String> root) {
@@ -425,7 +428,7 @@ public class ImportService {
         }
         return new BudgetContractDetailCommand(source.id(), source.version(), requiredInt(row, "contractFiscalYear"),
                 requiredUuid(row, "contractId"), required(row, "paymentStatusCode"), date(row, "paymentDate"),
-                money(row, "paymentAmount", MoneyUnit.YUAN), money(row, "writeOffAmount", MoneyUnit.YUAN),
+                money(row, "paymentAmount", MoneyUnit.YUAN), null, money(row, "writeOffAmount", MoneyUnit.YUAN),
                 date(row, "writeOffDate"), blank(row, "executionRemarks"), bool(row, "contractDetailActive"));
     }
 
@@ -670,7 +673,7 @@ public class ImportService {
             return 19L + 4L * budget.monthlyDetails().size();
         }
         if (command instanceof BudgetDetailProjectCommand budget) {
-            return 24L + 9L * budget.contractDetails().size();
+            return 26L + 10L * budget.contractDetails().size();
         }
         if (command instanceof ContractUpsertCommand contract) {
             // Frozen V2 has 27 editable root columns. V3 deliberately omits six legacy financial

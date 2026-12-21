@@ -2173,6 +2173,8 @@ components:
         version: {oneOf: [{$ref: '#/components/schemas/Version'}, {type: 'null'}]}
         modelVersion: {$ref: '#/components/schemas/BudgetModelVersion'}
         projectName: {type: string, minLength: 1, maxLength: 255}
+        projectContent: {oneOf: [{type: string, maxLength: 2000}, {type: 'null'}]}
+        techInvestmentType: {oneOf: [{type: string, maxLength: 128}, {type: 'null'}]}
         primaryCategoryCode: {$ref: '#/components/schemas/DictionaryCode'}
         secondaryCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
         itCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
@@ -2215,6 +2217,7 @@ components:
           enum: [PAID, ACCRUED]
         paymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
         paymentAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        taxAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
         writeOffAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
         writeOffDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
         executionRemarks: {oneOf: [{type: string}, {type: 'null'}]}
@@ -2294,6 +2297,8 @@ components:
         year: {$ref: '#/components/schemas/FiscalYearNumber'}
         modelVersion: {$ref: '#/components/schemas/BudgetModelVersion'}
         projectName: {type: string}
+        projectContent: {oneOf: [{type: string}, {type: 'null'}]}
+        techInvestmentType: {oneOf: [{type: string, maxLength: 128}, {type: 'null'}]}
         primaryCategoryCode: {$ref: '#/components/schemas/DictionaryCode'}
         secondaryCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
         itCategoryCode: {$ref: '#/components/schemas/NullableDictionaryCode'}
@@ -2370,6 +2375,10 @@ components:
           enum: [PAID, ACCRUED]
         paymentDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
         paymentAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        taxAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
+        paymentAmountExcludingTaxCents:
+          oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]
+          readOnly: true
         writeOffAmountCents: {oneOf: [{$ref: '#/components/schemas/NonnegativeMoneyAmount'}, {type: 'null'}]}
         writeOffDate: {oneOf: [{type: string, format: date}, {type: 'null'}]}
         includedInAnnualBudgetCents:

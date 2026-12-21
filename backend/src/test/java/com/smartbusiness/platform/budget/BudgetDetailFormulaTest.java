@@ -39,7 +39,7 @@ class BudgetDetailFormulaTest {
     void excludesInactiveRowsFromAnnualAndTreatsMissingAmountsAsZero() {
         var blank = new BudgetContractDetailCommand(
                 FIRST_ID, 0L, 2025, CONTRACT_ID, "ACCRUED", null,
-                null, null, null, null, true);
+                null, null, null, null, null, true);
         var inactive = detail(SECOND_ID, 999L, 100L, false);
 
         var result = BudgetDetailFormula.calculate(List.of(blank, inactive));
@@ -103,6 +103,6 @@ class BudgetDetailFormulaTest {
     private static BudgetContractDetailCommand detail(UUID id, long payment, long writeOff, boolean active) {
         return new BudgetContractDetailCommand(
                 id, 0L, 2025, CONTRACT_ID, "PAID", null,
-                MoneyCents.of(payment), MoneyCents.of(writeOff), null, null, active);
+                MoneyCents.of(payment), null, MoneyCents.of(writeOff), null, null, active);
     }
 }
