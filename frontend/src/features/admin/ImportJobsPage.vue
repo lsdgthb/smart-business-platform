@@ -26,7 +26,7 @@ const canUsePage = computed(() => canImportBudget.value || canImportContracts.va
 const canSubmit = computed(() => (module.value === 'BUDGET' ? canImportBudget.value : canImportContracts.value) && /^\d{4}$/.test(year.value) && file.value !== null)
 const statusText: Record<JobStatus, string> = { UPLOADED: '已上传', INVALID: '预检未通过', VALIDATED: '预检通过', CONFIRMED: '已写入' }
 
-function templateHref() { return `/api/v1/import-export/templates/${module.value}` }
+function templateHref() { return `/api/v1/import-export/templates/${module.value}?year=${encodeURIComponent(String(year.value || ''))}` }
 function exportHref() { return module.value === 'BUDGET' ? `/api/v1/import-export/budget-years/${year.value}/export` : `/api/v1/import-export/contract-years/${year.value}/export` }
 function businessExportHref() { return module.value === 'BUDGET' ? `/api/v1/business-exports/budget-years/${year.value}` : `/api/v1/business-exports/contract-years/${year.value}` }
 function legacyTemplateHref() { return `/api/v1/import-export/templates/${module.value}?version=2` }
@@ -102,14 +102,14 @@ onBeforeUnmount(() => { if (poller !== undefined) window.clearInterval(poller) }
   <main v-if="canUsePage" class="import-page" data-testid="import-jobs-page" aria-labelledby="import-title">
     <header class="page-heading"><div><h1 id="import-title">受控导入</h1><p>文件先进入暂存和预检；只有通过检查的任务才能一次性确认写入业务数据。</p></div><span class="status-rule">工作簿校验 · 影响预览 · 可追溯确认</span></header>
     <section class="workbench" aria-label="创建导入任务">
-      <div class="step"><strong>1</strong><div><h2>选择格式</h2><p>下载当前模板，表头已标明金额单位。</p></div></div>
+      <div class="step"><strong>1</strong><div><h2>选择格式</h2><p>下载当前模板，表头与页面一致，金额单位为元，下拉列已带选项。</p></div></div>
       <div class="form-fields">
         <label>业务模块<select v-model="module"><option value="BUDGET" :disabled="!canImportBudget">年度预算（元）</option><option value="CONTRACT" :disabled="!canImportContracts">合同履约（元）</option></select></label>
         <label>年度<input v-model="year" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" /></label>
         <a :href="templateHref()" download>下载可回导模板</a><a :href="exportHref()">导出可回导工作簿</a><a :href="businessExportHref()">导出业务整表</a>
       </div>
       <details class="legacy-format"><summary>历史文件兼容</summary><p>仅在处理旧系统文件时使用；旧预算模板金额单位为万元。</p><a :href="legacyTemplateHref()" download>下载历史 V2 模板</a></details>
-      <div class="step"><strong>2</strong><div><h2>上传到暂存区</h2><p>系统拒绝公式、错误单位、超精度金额和不安全压缩包。</p></div></div>
+      <div class="step"><strong>2</strong><div><h2>上传到暂存区</h2><p>字典列请填页面显示的中文选项；计算列由系统重算，超精度金额与不安全压缩包会被拒绝。</p></div></div>
       <label class="file-input">选择 XLSX 文件<input type="file" accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx" @change="onFile" /></label>
       <button type="button" :disabled="!canSubmit || working" @click="upload">上传并创建任务</button>
     </section>

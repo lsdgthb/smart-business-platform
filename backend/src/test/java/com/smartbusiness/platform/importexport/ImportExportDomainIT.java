@@ -134,7 +134,7 @@ class ImportExportDomainIT {
     }
 
     @Test
-    void defaultsBudgetTemplatesToV3AndKeepsTheExactV2Download() {
+    void defaultTemplatesAreChineseEntrySheetsAndExplicitVersionsKeepTheEnvelope() throws Exception {
         Session session = editableSession();
 
         ResponseEntity<byte[]> current = rest.exchange(url("/api/v1/import-export/templates/BUDGET"), HttpMethod.GET,
@@ -143,13 +143,29 @@ class ImportExportDomainIT {
                 new HttpEntity<>(session.headers()), byte[].class);
         ResponseEntity<byte[]> contract = rest.exchange(url("/api/v1/import-export/templates/CONTRACT"), HttpMethod.GET,
                 new HttpEntity<>(session.headers()), byte[].class);
+        ResponseEntity<byte[]> v3 = rest.exchange(url("/api/v1/import-export/templates/BUDGET?version=3"), HttpMethod.GET,
+                new HttpEntity<>(session.headers()), byte[].class);
 
         assertEquals(HttpStatus.OK, current.getStatusCode());
         assertEquals(HttpStatus.OK, legacy.getStatusCode());
         assertEquals(HttpStatus.OK, contract.getStatusCode());
-        assertEquals(List.of(), new XlsxCodec().read(new java.io.ByteArrayInputStream(current.getBody()), ImportTemplate.budgetV3()));
+        // 显式版本仍是带信封的英文字段名工作簿。
         assertEquals(List.of(), new XlsxCodec().read(new java.io.ByteArrayInputStream(legacy.getBody()), ImportTemplate.budgetV2()));
-        assertEquals(List.of(), new XlsxCodec().read(new java.io.ByteArrayInputStream(contract.getBody()), ImportTemplate.contract()));
+        assertEquals(List.of(), new XlsxCodec().read(new java.io.ByteArrayInputStream(v3.getBody()), ImportTemplate.budgetV3()));
+        // 默认下载改成与页面同表头的中文录入模板，填完由 V4 布局解析导回。
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new java.io.ByteArrayInputStream(current.getBody()))) {
+            assertEquals(BusinessImportLayout.budget().headers(), readHeader(workbook, "年度预算表"));
+            assertEquals(SheetVisibility.HIDDEN, workbook.getSheetVisibility(workbook.getSheetIndex("Options")));
+        }
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new java.io.ByteArrayInputStream(contract.getBody()))) {
+            assertEquals(BusinessImportLayout.contract().headers(), readHeader(workbook, "合同履约表"));
+        }
+    }
+
+    private static List<String> readHeader(XSSFWorkbook workbook, String sheetName) {
+        List<String> headers = new ArrayList<>();
+        workbook.getSheet(sheetName).getRow(0).forEach(cell -> headers.add(cell.getStringCellValue()));
+        return headers;
     }
 
     @Test

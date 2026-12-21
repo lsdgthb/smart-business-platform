@@ -86,15 +86,15 @@ class ImportExportIT {
         assertEquals("TEMPLATE_METADATA_MISMATCH", error.code());
     }
 
+    /** 业务模板把计算列写成 Excel 公式，读取端取缓存值而不是拒绝整份工作簿。 */
     @Test
-    void rejectsFormulaCellsBeforeTheyReachStaging() {
+    void readsCachedValueOfFormulaCells() {
         XlsxCodec codec = new XlsxCodec();
         byte[] workbook = XlsxTestWorkbook.formulaWorkbook();
 
-        ImportRejectedException error = assertThrows(ImportRejectedException.class,
-                () -> codec.read(new ByteArrayInputStream(workbook), ImportTemplate.budget()));
+        List<List<String>> rows = codec.readRaw(new ByteArrayInputStream(workbook));
 
-        assertTrue(error.code().equals("FORMULA_CELL_FORBIDDEN"));
+        assertEquals(List.of("2"), rows.getFirst());
     }
 
     @Test

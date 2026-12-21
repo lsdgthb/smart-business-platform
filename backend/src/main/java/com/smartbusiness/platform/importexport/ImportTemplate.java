@@ -80,15 +80,51 @@ public record ImportTemplate(Module module, String version, String unit, List<St
         return contractV3();
     }
 
+    /**
+     * 中文表头版（V4）合同内部键集合：只保留业务可录入字段，已下线的采购/十四五/监管六列不再出现，
+     * 并补上领域分类、信息科技投入与计提税额、支付税额。表头由 {@link BusinessImportLayout} 提供。
+     */
+    public static ImportTemplate contractV4() {
+        return new ImportTemplate(Module.CONTRACT, "4", "元", List.of(
+                "contractNumber", "name", "active", "counterparty", "signedDate", "expirationDate", "totalAmount",
+                "archiveStatusCode", "contractStatusCode", "autoRenewCode", "exposureCode", "itDomainCategory",
+                "techInvestmentType", "vendorGroupName", "projectOwnerName", "handlerName", "signatoryName",
+                "originalCopyCount", "exposureAmount", "executedExposureAmount", "requestDepartmentId",
+                "costDepartmentId", "remarks", "effectiveStartDate", "departmentId", "businessGroupId", "ownerId",
+                "executionLineSortOrder", "clauseText", "clausePayableAmount", "clauseAccrualStatus",
+                "clauseAccrualDate", "clauseAccrualAmount", "clauseAccrualTaxAmount", "clausePaymentStatus",
+                "clausePaymentDate", "taxIncludedAmount", "taxAmount", "executionLineActive", "sourceId", "sourceVersion"));
+    }
+
+    /** 中文表头版（V4）预算内部键集合，含项目内容、信息科技投入与支付税额。 */
+    public static ImportTemplate budgetV4() {
+        return new ImportTemplate(Module.BUDGET, "4", "元", List.of(
+                "modelVersion", "projectName", "primaryCategoryCode", "secondaryCategoryCode", "projectContent",
+                "techInvestmentType", "businessGroupName", "ownerName", "stockStatusCode", "itCategoryCode",
+                "previousYearExecuted", "projectAmount", "approvalAmount", "quarterOneTotal", "quarterTwoTotal",
+                "quarterThreeTotal", "quarterFourTotal", "budgetAmountDescription", "fixedAssetBudgetExcludingTax",
+                "fixedAssetBudgetDescription", "fixedAssetExecuted", "remarks", "active", "contractFiscalYear",
+                "contractNumber", "contractId", "paymentStatusCode", "paymentDate", "paymentAmount", "taxAmount",
+                "writeOffAmount", "writeOffDate", "executionRemarks", "departmentId", "businessGroupId", "ownerId",
+                "sourceId", "sourceVersion"));
+    }
+
     public static ImportTemplate forModule(Module module) {
         return module == Module.BUDGET ? budget() : contract();
+    }
+
+    /** The Chinese display-header workbook served as the current downloadable template. */
+    public static ImportTemplate forBusiness(Module module) {
+        return module == Module.BUDGET ? budgetV4() : contractV4();
     }
 
     public static ImportTemplate forModuleAndVersion(Module module, String version) {
         if (module == Module.BUDGET && "2".equals(version)) return budgetV2();
         if (module == Module.BUDGET && "3".equals(version)) return budgetV3();
+        if (module == Module.BUDGET && "4".equals(version)) return budgetV4();
         if (module == Module.CONTRACT && "2".equals(version)) return contractV2();
         if (module == Module.CONTRACT && "3".equals(version)) return contractV3();
+        if (module == Module.CONTRACT && "4".equals(version)) return contractV4();
         throw new IllegalArgumentException("Unsupported import template version");
     }
 

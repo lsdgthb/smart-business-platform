@@ -205,6 +205,16 @@ public final class ExportService {
         return columns;
     }
 
+    /**
+     * 下载用的中文录入模板：表头、下拉与公式与业务导出完全同源，只是没有数据行，
+     * 预铺的行区可直接填写后导回系统（导入侧见 {@link BusinessImportLayout}）。
+     */
+    public ExportFile businessTemplate(ImportTemplate.Module module, int year) {
+        return module == ImportTemplate.Module.BUDGET
+                ? generateBusiness("年度预算表", budgetBusinessColumns(year), sink -> { })
+                : generateBusiness("合同履约表", contractBusinessColumns(year), sink -> { });
+    }
+
     private ExportFile generate(ImportTemplate template, XlsxCodec.RowProducer producer) {
         return generateFile(output -> codec.write(template, bounded(producer), output));
     }

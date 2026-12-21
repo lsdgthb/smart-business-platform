@@ -78,11 +78,19 @@ public final class ImportExportController {
                 .body(csv.toString().getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * 当前模板即中文表头的录入模板，填完可直接导回；需要旧的英文字段名工作簿时显式传 {@code version=2|3}。
+     */
     @GetMapping(path = "/import-export/templates/{module}", produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     public ResponseEntity<StreamingResponseBody> template(
             @PathVariable ImportTemplate.Module module,
-            @RequestParam(required = false) Integer version) {
+            @RequestParam(required = false) Integer version,
+            @RequestParam(required = false) Integer year) {
         guard.requirePermission(viewPermission(module));
+        if (version == null) {
+            String filename = module == ImportTemplate.Module.BUDGET ? "年度预算表-模板.xlsx" : "合同履约表-模板.xlsx";
+            return xlsx(exports.businessTemplate(module, year == null ? java.time.Year.now().getValue() : year), filename);
+        }
         ImportTemplate selected = selected(module, version);
         return xlsx(exports.template(module, version), module.name().toLowerCase() + "-import-template-v" + selected.version() + ".xlsx");
     }

@@ -837,7 +837,7 @@ paths:
       tags: [ImportExport]
       operationId: uploadImportJob
       summary: 将版本化 XLSX 上传到暂存区，绝不直接写入业务表。
-      description: 解析器只根据工作簿信封中的模块、版本、单位和精确列名选择；请求参数不决定 V2/V3 解释方式。预算 V2 继续按月份和万元处理，预算 V3 按无月份明细和元处理。
+      description: 支持两种布局——带信封首格的英文字段名工作簿按自身版本（V2/V3）解析；其余按当前中文表头模板（V4）解析，字典列填页面显示的中文标签，同组空白单元格沿用上一行，公式单元格只取缓存值且计算列一律由服务端重算。预算 V2 继续按月份和万元处理，预算 V3 按无月份明细和元处理。
       security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
       parameters:
         - {name: module, in: query, required: true, schema: {type: string, enum: [BUDGET, CONTRACT]}}
@@ -928,12 +928,16 @@ paths:
     get:
       tags: [ImportExport]
       operationId: downloadImportTemplate
-      summary: 下载含模块、版本、单位和精确列名信封的 XLSX 模板。
-      description: 预算和合同均默认 V3；version=2 显式下载历史 V2。预算 V2 为月份/万元模型，合同 V2 仅含根记录。
+      summary: 下载导入模板；默认返回与页面同表头的中文录入模板。
+      description: >-
+        省略 version 时返回中文表头模板（表头、下拉选项与计算列公式与页面一致，可直接填写后导回，按 V4 解析）。
+        显式 version=2|3 仍返回带模块/版本/单位/列名信封的英文字段名工作簿，历史文件继续可导入。
+        year 仅用于为中文模板填充该年度的字典下拉选项，缺省取当前年份。
       security: [{sessionCookie: []}]
       parameters:
         - {name: module, in: path, required: true, schema: {type: string, enum: [BUDGET, CONTRACT]}}
-        - {name: version, in: query, required: false, description: 省略时为 3。, schema: {type: integer, enum: [2, 3], default: 3}}
+        - {name: version, in: query, required: false, description: 省略时返回中文模板；填 2 或 3 取历史信封格式。, schema: {type: integer, enum: [2, 3]}}
+        - {name: year, in: query, required: false, description: 中文模板取字典下拉选项的年度。, schema: {type: integer, minimum: 1000, maximum: 9999}}
       responses:
         '200': {description: 选定版本的 XLSX 模板。, content: {application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}}}
         '401': {$ref: '#/components/responses/AuthenticationRequired'}

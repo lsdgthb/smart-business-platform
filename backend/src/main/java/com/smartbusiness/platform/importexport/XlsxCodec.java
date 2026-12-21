@@ -40,7 +40,8 @@ import org.xml.sax.helpers.DefaultHandler;
 /** Streaming XLSX reader/writer with resource limits and a formula-free import policy. */
 public final class XlsxCodec {
     static final int MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-    static final int MAX_SHEETS = 1;
+    /** Extra non-data sheets tolerated next to the sheet being parsed (hidden dropdown options). */
+    private static final int MAX_EXTRA_SHEETS = 3;
     static final int MAX_ROWS = 10_000;
     private static final int MAX_COLUMNS = 64;
     private static final int MAX_CELL_TEXT = 32_767;
@@ -61,11 +62,24 @@ public final class XlsxCodec {
 
     /** Selects the only accepted parser from immutable workbook metadata, never from an upload query parameter. */
     public ParsedWorkbook read(InputStream input, ImportTemplate.Module requestedModule) {
-        byte[] bytes = boundedCopy(input);
-        List<List<String>> rows = parse(bytes);
+        return readEnvelope(readRaw(input), requestedModule);
+    }
+
+    /** 业务版（中文表头）工作簿以表头开头，没有信封首格。 */
+    public boolean hasEnvelope(List<List<String>> rows) {
+        return !rows.isEmpty() && !rows.getFirst().isEmpty()
+                && ImportTemplate.MARKER.equals(SpreadsheetText.restore(rows.getFirst().getFirst()));
+    }
+
+    public ParsedWorkbook readEnvelope(List<List<String>> rows, ImportTemplate.Module requestedModule) {
         ImportTemplate template = templateFromEnvelope(rows, requestedModule);
         validateEnvelope(rows, template);
         return new ParsedWorkbook(template, rows.subList(3, rows.size()));
+    }
+
+    /** Parses structure and safety limits only; the caller decides which accepted layout the rows use. */
+    public List<List<String>> readRaw(InputStream input) {
+        return parse(boundedCopy(input));
     }
 
     private List<List<String>> parse(byte[] bytes) {
@@ -83,7 +97,13 @@ public final class XlsxCodec {
             try (InputStream sheet = sheets.next()) {
                 rows = parseSheet(sheet, sharedStrings);
             }
-            if (sheets.hasNext()) throw new ImportRejectedException("WORKSHEET_LIMIT_EXCEEDED");
+            // Business workbooks carry a hidden option sheet next to the data sheet; only the first
+            // sheet is data, but the count stays bounded so archives cannot grow arbitrarily.
+            int extraSheets = 0;
+            while (sheets.hasNext()) {
+                sheets.next().close();
+                if (++extraSheets > MAX_EXTRA_SHEETS) throw new ImportRejectedException("WORKSHEET_LIMIT_EXCEEDED");
+            }
             return rows;
         } catch (ImportRejectedException exception) {
             throw exception;
@@ -450,7 +470,9 @@ public final class XlsxCodec {
                 cellType = attributes.getValue("t");
                 text = new StringBuilder();
             } else if ("f".equals(local)) {
-                throw new ImportRejectedException("FORMULA_CELL_FORBIDDEN");
+                // 业务模板把计算列写成 Excel 公式。这里只读取缓存值：公式文本本身永不执行，
+                // 计算列在服务端一律按业务口径重算，不信任表格软件的结果。
+                readingValue = false;
             } else if ("v".equals(local) || "t".equals(local)) {
                 readingValue = true;
             }

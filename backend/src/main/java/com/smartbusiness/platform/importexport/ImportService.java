@@ -35,6 +35,8 @@ import com.smartbusiness.platform.contract.application.ContractUpsertCommand;
 import com.smartbusiness.platform.contract.domain.ContractClauseTerms;
 import com.smartbusiness.platform.contract.domain.ContractMainDetails;
 import com.smartbusiness.platform.contract.domain.ContractNumber;
+import com.smartbusiness.platform.dictionary.DictionaryItem;
+import com.smartbusiness.platform.dictionary.DictionaryResolver;
 import com.smartbusiness.platform.iam.authorization.AuthorizationGuard;
 import com.smartbusiness.platform.iam.auth.IamPrincipal;
 import com.smartbusiness.platform.importexport.ImportModels.Error;
@@ -43,6 +45,7 @@ import com.smartbusiness.platform.importexport.ImportModels.Preview;
 import com.smartbusiness.platform.importexport.ImportModels.StagingRow;
 import com.smartbusiness.platform.importexport.ImportModels.Status;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +66,8 @@ public class ImportService {
     private final ContractApplicationService contracts;
     private final ImportValidationLockProbe validationLockProbe;
     private final TransactionTemplate preflightTransactions;
+    private final DictionaryResolver dictionaries;
+    private final JdbcTemplate jdbc;
 
     public ImportService(
             ImportJobRepository repository,
@@ -71,6 +76,8 @@ public class ImportService {
             BudgetDetailApplicationService budgetDetails,
             ContractApplicationService contracts,
             ImportValidationLockProbe validationLockProbe,
+            DictionaryResolver dictionaries,
+            JdbcTemplate jdbc,
             PlatformTransactionManager transactionManager) {
         this.repository = repository;
         this.codec = new XlsxCodec();
@@ -79,8 +86,78 @@ public class ImportService {
         this.budgetDetails = budgetDetails;
         this.contracts = contracts;
         this.validationLockProbe = validationLockProbe;
+        this.dictionaries = dictionaries;
+        this.jdbc = jdbc;
         this.preflightTransactions = new TransactionTemplate(transactionManager);
         this.preflightTransactions.setPropagationBehavior(org.springframework.transaction.annotation.Propagation.REQUIRES_NEW.value());
+    }
+
+    /** 一次校验期间可用的解析上下文：年度、是否中文标签模式，以及按本次调用惰性建立的索引。 */
+    record Context(int year, boolean labelMode, Labels labels, ContractRefs contractRefs) { }
+
+    /** 一行工作簿数据在转换后携带它的实际 Excel 行号。 */
+    public record StagedCell(int rowNumber, Map<String, String> values) { }
+
+    private record Staged(ImportTemplate template, List<StagedCell> cells) { }
+
+    /**
+     * 两种布局共用一个入口：带信封首格的旧模板按内部列名解析，其余按当前中文表头模板解析。
+     */
+    private Staged parseStaged(byte[] bytes, ImportTemplate.Module module) {
+        List<List<String>> rows = codec.readRaw(new ByteArrayInputStream(bytes));
+        if (codec.hasEnvelope(rows)) {
+            XlsxCodec.ParsedWorkbook workbook = codec.readEnvelope(rows, module);
+            List<StagedCell> cells = new ArrayList<>();
+            for (int index = 0; index < workbook.rows().size(); index++) {
+                cells.add(new StagedCell(index + 4, toMap(workbook.template(), workbook.rows().get(index))));
+            }
+            return new Staged(workbook.template(), cells);
+        }
+        BusinessImportLayout layout = BusinessImportLayout.of(module);
+        if (rows.isEmpty()) throw new ImportRejectedException("TEMPLATE_HEADER_MISMATCH");
+        Map<String, Integer> positions = layout.indexOf(rows.getFirst());
+        return new Staged(layout.template(), layout.stage(rows.subList(1, rows.size()), positions, 2));
+    }
+
+    /** 字典「中文标签 → 代码」索引，只在一次校验内存在，避免跨请求缓存字典变更。 */
+    private final class Labels {
+        private final Map<String, Map<String, String>> byType = new HashMap<>();
+
+        String code(String type, String label) {
+            return index(type).get(label.trim());
+        }
+
+        private Map<String, String> index(String type) {
+            return byType.computeIfAbsent(type, ignored -> {
+                Map<String, String> mapping = new HashMap<>();
+                for (DictionaryItem item : dictionaries.allItems(type)) {
+                    if (item.labelRaw() != null && !item.labelRaw().isBlank()) mapping.putIfAbsent(item.labelRaw().trim(), item.code());
+                }
+                return Map.copyOf(mapping);
+            });
+        }
+    }
+
+    /** 预算明细里“合同编号 → 合同 id”的解析结果，同样只在一次校验内缓存。 */
+    private final class ContractRefs {
+        private final Map<String, UUID> byNumber = new HashMap<>();
+        private final Map<String, Boolean> missing = new HashMap<>();
+
+        UUID id(int year, String contractNumber) {
+            String normalized = com.smartbusiness.platform.contract.domain.ContractNumber.normalize(contractNumber);
+            String key = year + "|" + normalized;
+            UUID cached = byNumber.get(key);
+            if (cached != null) return cached;
+            List<String> ids = jdbc.queryForList("SELECT id FROM contract WHERE fiscal_year = ? AND contract_number_normalized = ? AND active = TRUE",
+                    String.class, year, normalized);
+            if (ids.size() != 1) {
+                missing.put(key, Boolean.TRUE);
+                return null;
+            }
+            UUID resolved = UUID.fromString(ids.getFirst());
+            byNumber.put(key, resolved);
+            return resolved;
+        }
     }
 
     /** Stages cells only; no business table write is reachable from this operation. */
@@ -97,14 +174,13 @@ public class ImportService {
             UUID id = UUID.randomUUID();
             boolean created = false;
             try {
-                XlsxCodec.ParsedWorkbook workbook = codec.read(new ByteArrayInputStream(bytes), module);
-                ImportTemplate template = workbook.template();
+                Staged staged = parseStaged(bytes, module);
+                ImportTemplate template = staged.template();
                 repository.create(id, principal.userId().value(), template, year, sha256(bytes));
                 created = true;
                 List<StagingRow> rows = new ArrayList<>();
-                for (int index = 0; index < workbook.rows().size(); index++) {
-                    Map<String, String> row = toMap(template, workbook.rows().get(index));
-                    rows.add(new StagingRow(index + 4, row, AuditDigest.sha256(canonical(row))));
+                for (StagedCell cell : staged.cells()) {
+                    rows.add(new StagingRow(cell.rowNumber(), cell.values(), AuditDigest.sha256(canonical(cell.values()))));
                 }
                 repository.addRows(id, rows);
             } catch (ImportRejectedException rejected) {
@@ -193,7 +269,7 @@ public class ImportService {
             List<Object> batch = commands.subList(start, Math.min(start + MAX_ROOTS, commands.size()));
             String hash = AuditDigest.sha256(confirmationHash + '|' + start);
             if (job.module() == ImportTemplate.Module.BUDGET) {
-                if ("3".equals(job.templateVersion())) {
+                if (structured(job.templateVersion())) {
                     budgetDetails.batchSave(new BudgetDetailBatchSaveCommand(job.year(),
                             batch.stream().map(BudgetDetailProjectCommand.class::cast).toList(),
                             new IdempotencyKey("import-" + id + '-' + start), new RequestHash(hash), editableCellCount(batch)), actor);
@@ -204,7 +280,7 @@ public class ImportService {
             } else {
                 contracts.batchSave(new ContractBatchSaveCommand(job.year(), batch.stream().map(ContractUpsertCommand.class::cast).toList(),
                         new IdempotencyKey("import-" + id + '-' + start), new RequestHash(hash), editableCellCount(batch),
-                        "3".equals(job.templateVersion())), actor);
+                        structured(job.templateVersion())), actor);
             }
         }
         repository.markConfirmed(id, key.value(), confirmationHash);
@@ -226,17 +302,24 @@ public class ImportService {
             } else {
                 contracts.batchSave(new ContractBatchSaveCommand(job.year(), List.of((ContractUpsertCommand) command),
                         new IdempotencyKey("preflight-" + job.id() + '-' + row), new RequestHash(hash), editableCellCount(command),
-                        "3".equals(job.templateVersion())), actor);
+                        structured(job.templateVersion())), actor);
             }
             status.setRollbackOnly();
         });
     }
 
+    /** V3 与 V4 都走「明细行代表子记录」的领域写入路径。 */
+    private static boolean structured(String templateVersion) {
+        return "3".equals(templateVersion) || "4".equals(templateVersion);
+    }
+
     private List<Prepared> prepare(Job job, List<StagingRow> rows, List<Error> errors) {
+        boolean clause = structured(job.templateVersion());
+        Context context = new Context(job.year(), "4".equals(job.templateVersion()), new Labels(), new ContractRefs());
         if (job.module() == ImportTemplate.Module.CONTRACT) {
-            return "3".equals(job.templateVersion()) ? prepareClauseContracts(rows, errors) : prepareContracts(rows, errors);
+            return clause ? prepareClauseContracts(rows, errors, context) : prepareContracts(rows, errors);
         }
-        return "3".equals(job.templateVersion()) ? prepareDetailBudgets(rows, errors) : prepareBudgets(rows, errors);
+        return clause ? prepareDetailBudgets(rows, errors, context) : prepareBudgets(rows, errors);
     }
 
     private List<Prepared> prepareContracts(List<StagingRow> rows, List<Error> errors) {
@@ -254,7 +337,7 @@ public class ImportService {
     }
 
     /** A V3 contract worksheet represents one aggregate across zero or more payment-clause rows. */
-    private List<Prepared> prepareClauseContracts(List<StagingRow> rows, List<Error> errors) {
+    private List<Prepared> prepareClauseContracts(List<StagingRow> rows, List<Error> errors, Context context) {
         Map<String, List<StagingRow>> aggregates = new LinkedHashMap<>();
         for (StagingRow row : rows) {
             try {
@@ -273,7 +356,7 @@ public class ImportService {
         for (List<StagingRow> aggregateRows : aggregates.values()) {
             StagingRow first = aggregateRows.getFirst();
             try {
-                prepared.add(new Prepared(first.rowNumber(), clauseContract(aggregateRows)));
+                prepared.add(new Prepared(first.rowNumber(), clauseContract(aggregateRows, context)));
             } catch (FieldFailure failure) {
                 errors.add(new Error(first.rowNumber(), failure.column(), failure.code(), "同一合同的多行值不一致或字段非法。"));
             } catch (RuntimeException failure) {
@@ -344,24 +427,30 @@ public class ImportService {
     }
 
     /** A V3 worksheet represents one project aggregate across month-free contract-detail rows. */
-    private List<Prepared> prepareDetailBudgets(List<StagingRow> rows, List<Error> errors) {
+    private List<Prepared> prepareDetailBudgets(List<StagingRow> rows, List<Error> errors, Context context) {
         List<Prepared> prepared = new ArrayList<>();
-        Map<UUID, List<StagingRow>> updates = new LinkedHashMap<>();
+        Map<String, List<StagingRow>> aggregates = new LinkedHashMap<>();
         for (StagingRow row : rows) {
             try {
                 SourceReference source = source(row.values(), "sourceId", "sourceVersion");
-                if (source.id() == null) prepared.add(new Prepared(row.rowNumber(), detailBudget(List.of(row))));
-                else updates.computeIfAbsent(source.id(), ignored -> new ArrayList<>()).add(row);
+                String key;
+                if (source.id() != null) key = "id:" + source.id();
+                else if (context.labelMode()) {
+                    // 中文模板只支持新增：同项目名称与分类的连续行归为一个项目，可带多条合同明细。
+                    key = "name:" + blank(row.values(), "projectName") + '|' + blank(row.values(), "primaryCategoryCode")
+                            + '|' + blank(row.values(), "secondaryCategoryCode");
+                } else key = "row:" + row.rowNumber();
+                aggregates.computeIfAbsent(key, ignored -> new ArrayList<>()).add(row);
             } catch (FieldFailure failure) {
                 errors.add(new Error(row.rowNumber(), failure.column(), failure.code(), "字段值不符合预算 V3 导入规则。"));
             } catch (RuntimeException failure) {
                 errors.add(new Error(row.rowNumber(), null, "ROW_INVALID", "预算 V3 行无法转换为受控业务命令。"));
             }
         }
-        for (List<StagingRow> aggregateRows : updates.values()) {
+        for (List<StagingRow> aggregateRows : aggregates.values()) {
             StagingRow first = aggregateRows.getFirst();
             try {
-                prepared.add(new Prepared(first.rowNumber(), detailBudget(aggregateRows)));
+                prepared.add(new Prepared(first.rowNumber(), detailBudget(aggregateRows, context)));
             } catch (FieldFailure failure) {
                 errors.add(new Error(first.rowNumber(), failure.column(), failure.code(), "同一预算项目的 V3 多行值不一致或字段非法。"));
             } catch (RuntimeException failure) {
@@ -371,13 +460,13 @@ public class ImportService {
         return prepared;
     }
 
-    private BudgetDetailProjectCommand detailBudget(List<StagingRow> rows) {
+    private BudgetDetailProjectCommand detailBudget(List<StagingRow> rows, Context context) {
         Map<String, String> root = rows.getFirst().values();
         assertDetailBudgetRootConsistency(rows, root);
         SourceReference source = source(root, "sourceId", "sourceVersion");
         List<BudgetContractDetailCommand> details = new ArrayList<>();
         for (StagingRow row : rows) {
-            BudgetContractDetailCommand detail = contractDetail(row.values());
+            BudgetContractDetailCommand detail = contractDetail(row.values(), context);
             if (detail != null) details.add(detail);
         }
         BudgetModelVersion modelVersion;
@@ -387,8 +476,10 @@ public class ImportService {
             throw new FieldFailure("modelVersion", "BUDGET_MODEL_VERSION_INVALID");
         }
         return new BudgetDetailProjectCommand(source.id(), source.version(), modelVersion,
-                required(root, "projectName"), required(root, "primaryCategoryCode"), blank(root, "secondaryCategoryCode"),
-                blank(root, "itCategoryCode"), blank(root, "stockStatusCode"),
+                required(root, "projectName"), dictionary(root, "primaryCategoryCode", "BUDGET_CATEGORY", context),
+                dictionary(root, "secondaryCategoryCode", "BUDGET_CATEGORY", context),
+                dictionary(root, "itCategoryCode", "BUDGET_IT_CATEGORY", context),
+                dictionary(root, "stockStatusCode", "BUDGET_STOCK_STATUS", context),
                 money(root, "previousYearExecuted", MoneyUnit.YUAN),
                 money(root, "projectAmount", MoneyUnit.YUAN), money(root, "approvalAmount", MoneyUnit.YUAN),
                 money(root, "quarterOneTotal", MoneyUnit.YUAN), money(root, "quarterTwoTotal", MoneyUnit.YUAN),
@@ -397,8 +488,7 @@ public class ImportService {
                 blank(root, "fixedAssetBudgetDescription"), money(root, "fixedAssetExecuted", MoneyUnit.YUAN),
                 blank(root, "remarks"), bool(root, "active"), uuid(root, "departmentId"), uuid(root, "businessGroupId"),
                 blank(root, "businessGroupName"), uuid(root, "ownerId"), blank(root, "ownerName"),
-                // V3 工作簿模板暂无项目内容/信息科技投入/税额列，导入时置空，可在页面补填。
-                null, null, details);
+                blank(root, "projectContent"), blank(root, "techInvestmentType"), details);
     }
 
     private static void assertDetailBudgetRootConsistency(List<StagingRow> rows, Map<String, String> root) {
@@ -417,19 +507,39 @@ public class ImportService {
         }
     }
 
-    private BudgetContractDetailCommand contractDetail(Map<String, String> row) {
+    private BudgetContractDetailCommand contractDetail(Map<String, String> row, Context context) {
         SourceReference source = source(row, "contractDetailSourceId", "contractDetailSourceVersion");
-        if (blank(row, "contractId") == null) {
+        // 中文模板只有合同编号：按导入年度解析出合同 id，V3 仍使用模板里的 contractId 列。
+        String contractNumber = blank(row, "contractNumber");
+        UUID contractId = context.labelMode()
+                ? (contractNumber == null ? null : context.contractRefs().id(context.year(), contractNumber))
+                : uuid(row, "contractId");
+        if (contractId == null) {
             if (source.id() != null || hasAny(row, "contractFiscalYear", "paymentStatusCode", "paymentDate", "paymentAmount",
-                    "writeOffAmount", "writeOffDate", "executionRemarks", "contractDetailActive")) {
-                throw new FieldFailure("contractId", "BUDGET_CONTRACT_DETAIL_REFERENCE_ORPHANED");
+                    "writeOffAmount", "writeOffDate", "executionRemarks", "contractDetailActive", "contractNumber")) {
+                throw new FieldFailure(context.labelMode() ? "contractNumber" : "contractId",
+                        context.labelMode() && contractNumber != null ? "CONTRACT_NOT_FOUND" : "BUDGET_CONTRACT_DETAIL_REFERENCE_ORPHANED");
             }
             return null;
         }
-        return new BudgetContractDetailCommand(source.id(), source.version(), requiredInt(row, "contractFiscalYear"),
-                requiredUuid(row, "contractId"), required(row, "paymentStatusCode"), date(row, "paymentDate"),
-                money(row, "paymentAmount", MoneyUnit.YUAN), null, money(row, "writeOffAmount", MoneyUnit.YUAN),
+        int contractFiscalYear = context.labelMode() ? context.year() : requiredInt(row, "contractFiscalYear");
+        return new BudgetContractDetailCommand(source.id(), source.version(), contractFiscalYear,
+                contractId, dictionary(row, "paymentStatusCode", "BUDGET_PAYMENT_STATUS", context), date(row, "paymentDate"),
+                money(row, "paymentAmount", MoneyUnit.YUAN), money(row, "taxAmount", MoneyUnit.YUAN),
+                money(row, "writeOffAmount", MoneyUnit.YUAN),
                 date(row, "writeOffDate"), blank(row, "executionRemarks"), bool(row, "contractDetailActive"));
+    }
+
+    /**
+     * 读取字典列。中文模板（V4）只接受页面显示的中文标签，填代码会在这一行报错；
+     * 旧的英文表头模板继续按代码走，行为不变。
+     */
+    private String dictionary(Map<String, String> row, String column, String type, Context context) {
+        String value = blank(row, column);
+        if (value == null || !context.labelMode()) return value;
+        String code = context.labels().code(type, value);
+        if (code == null) throw new FieldFailure(column, "DICTIONARY_LABEL_UNKNOWN");
+        return code;
     }
 
     private static void assertBudgetRootConsistency(List<StagingRow> rows, Map<String, String> root) {
@@ -470,13 +580,13 @@ public class ImportService {
                 null, null, uuid(row, "departmentId"), uuid(row, "businessGroupId"), uuid(row, "ownerId"), List.of());
     }
 
-    private ContractUpsertCommand clauseContract(List<StagingRow> rows) {
+    private ContractUpsertCommand clauseContract(List<StagingRow> rows, Context context) {
         Map<String, String> root = rows.getFirst().values();
         assertContractV3RootConsistency(rows, root);
         SourceReference source = source(root, "sourceId", "sourceVersion");
         List<ContractExecutionLineCommand> lines = new ArrayList<>();
         for (StagingRow row : rows) {
-            ContractExecutionLineCommand line = clauseLine(row.values());
+            ContractExecutionLineCommand line = clauseLine(row.values(), context);
             if (line != null) lines.add(line);
         }
         ContractMainDetails details = new ContractMainDetails(
@@ -487,8 +597,12 @@ public class ImportService {
         return new ContractUpsertCommand(source.id(), source.version(), required(root, "contractNumber"), required(root, "name"),
                 bool(root, "active"), blank(root, "counterparty"), date(root, "signedDate"), date(root, "effectiveStartDate"),
                 date(root, "expirationDate"), money(root, "totalAmount", MoneyUnit.YUAN), null,
-                blank(root, "archiveStatusCode"), blank(root, "contractStatusCode"), blank(root, "autoRenewCode"),
-                blank(root, "exposureCode"), null, null, null, null, null, null, null,
+                dictionary(root, "archiveStatusCode", "CONTRACT_ARCHIVE_STATUS", context),
+                dictionary(root, "contractStatusCode", "CONTRACT_STATUS", context),
+                dictionary(root, "autoRenewCode", "CONTRACT_AUTO_RENEW", context),
+                dictionary(root, "exposureCode", "CONTRACT_EXPOSURE", context),
+                null, null, null, null, null,
+                blank(root, "itDomainCategory"), blank(root, "techInvestmentType"),
                 uuid(root, "departmentId"), uuid(root, "businessGroupId"),
                 uuid(root, "ownerId"), lines, details);
     }
@@ -510,21 +624,46 @@ public class ImportService {
         }
     }
 
-    private ContractExecutionLineCommand clauseLine(Map<String, String> row) {
+    private ContractExecutionLineCommand clauseLine(Map<String, String> row, Context context) {
         String[] clauseColumns = {
                 "executionLineSortOrder", "clauseText", "clausePayableAmount", "clauseAccrualStatus", "clauseAccrualDate",
-                "clauseAccrualAmount", "clausePaymentStatus", "clausePaymentDate", "taxIncludedAmount", "taxExcludedAmount",
+                "clauseAccrualAmount", "clauseAccrualTaxAmount", "clausePaymentStatus", "clausePaymentDate",
+                "taxIncludedAmount", "taxExcludedAmount", "taxAmount",
                 "executionLineActive", "executionLineSourceId", "executionLineSourceVersion"
         };
         if (!hasAny(row, clauseColumns)) return null;
         SourceReference source = source(row, "executionLineSourceId", "executionLineSourceVersion");
         ContractClauseTerms clause = new ContractClauseTerms(blank(row, "clauseText"),
-                money(row, "clausePayableAmount", MoneyUnit.YUAN), enumValue(row, "clauseAccrualStatus", ContractClauseTerms.AccrualStatus.class),
+                money(row, "clausePayableAmount", MoneyUnit.YUAN),
+                enumLabel(row, "clauseAccrualStatus", BusinessImportLayout.ACCRUAL_STATUS_LABELS, context.labelMode(),
+                        ContractClauseTerms.AccrualStatus.class),
                 date(row, "clauseAccrualDate"), money(row, "clauseAccrualAmount", MoneyUnit.YUAN),
-                enumValue(row, "clausePaymentStatus", ContractClauseTerms.ClausePaymentStatus.class), date(row, "clausePaymentDate"));
+                enumLabel(row, "clausePaymentStatus", BusinessImportLayout.CLAUSE_PAYMENT_STATUS_LABELS, context.labelMode(),
+                        ContractClauseTerms.ClausePaymentStatus.class),
+                date(row, "clausePaymentDate"),
+                // 计提税额在旧模板里没有列，读出来恒为 null；新模板按「含税 − 税额」由服务端重算。
+                money(row, "clauseAccrualTaxAmount", MoneyUnit.YUAN), null);
         return new ContractExecutionLineCommand(source.id(), source.version(), requiredInt(row, "executionLineSortOrder"),
                 null, null, null, null, money(row, "taxIncludedAmount", MoneyUnit.YUAN),
-                money(row, "taxExcludedAmount", MoneyUnit.YUAN), null, null, bool(row, "executionLineActive"), clause);
+                money(row, "taxExcludedAmount", MoneyUnit.YUAN), money(row, "taxAmount", MoneyUnit.YUAN),
+                null, bool(row, "executionLineActive"), clause);
+    }
+
+    /** 中文模板把枚举列写成页面文案，先翻译再取值；旧模板已是枚举名，行为不变。 */
+    private static <T extends Enum<T>> T enumLabel(Map<String, String> row, String column, Map<String, String> labels,
+            boolean labelMode, Class<T> type) {
+        String value = blank(row, column);
+        if (value == null) return null;
+        if (labelMode) {
+            String code = labels.get(value);
+            if (code == null) throw new FieldFailure(column, "ENUM_LABEL_UNKNOWN");
+            value = code;
+        }
+        try {
+            return Enum.valueOf(type, value);
+        } catch (IllegalArgumentException exception) {
+            throw new FieldFailure(column, "ENUM_INVALID");
+        }
     }
 
     private static SourceReference source(Map<String, String> row, String idColumn, String versionColumn) {
