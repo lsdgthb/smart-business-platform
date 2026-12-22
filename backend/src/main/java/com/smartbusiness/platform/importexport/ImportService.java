@@ -788,9 +788,23 @@ public class ImportService {
         throw new FieldFailure(column, "BOOLEAN_INVALID");
     }
 
+    private static final java.util.regex.Pattern DATE_SERIAL = java.util.regex.Pattern.compile("\\d{5}(\\.\\d+)?");
+    /** Excel「1900 日期系统」的序列号起点（含其历史遗留的 1900-02-29），实测 46385 = 2026-12-29。 */
+    private static final LocalDate EXCEL_EPOCH = LocalDate.of(1899, 12, 30);
+
+    /**
+     * 日期列既接受文本 {@code yyyy-MM-dd}，也接受表格里的日期型单元格——后者在 XLSX 中存的是序列号
+     * （显示成 2026-12-29，底层是 46389），只按文本解析会让正常填写的文件报 DATE_INVALID。
+     * 五位数区间限定在 1973-2042，避免把普通整数误读成日期。
+     */
     private static LocalDate date(Map<String, String> row, String column) {
         String value = blank(row, column);
         if (value == null) return null;
+        if (DATE_SERIAL.matcher(value).matches()) {
+            long serial = (long) Double.parseDouble(value);
+            if (serial < 20000 || serial > 60000) throw new FieldFailure(column, "DATE_INVALID");
+            return EXCEL_EPOCH.plusDays(serial);
+        }
         try { return LocalDate.parse(value); } catch (RuntimeException exception) { throw new FieldFailure(column, "DATE_INVALID"); }
     }
 
