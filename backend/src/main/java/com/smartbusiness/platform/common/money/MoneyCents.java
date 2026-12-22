@@ -41,8 +41,15 @@ public final class MoneyCents {
         }
 
         BigDecimal decimalAmount = new BigDecimal(amount);
-        if (decimalAmount.scale() > unit.maximumFractionDigits()) {
-            throw new IllegalArgumentException("Amount has more fractional digits than the money unit permits");
+        int maximumScale = unit.maximumFractionDigits();
+        if (decimalAmount.scale() > maximumScale) {
+            // 表格软件存数值时可能带浮点尾差（如 8888.88 存成 8888.879999999999），
+            // 能无损失舍入到货币单位精度就接受，真实的多余小数仍然拒绝。
+            BigDecimal rounded = decimalAmount.setScale(maximumScale, RoundingMode.HALF_UP);
+            if (decimalAmount.subtract(rounded).abs().compareTo(new BigDecimal("0.000001")) > 0) {
+                throw new IllegalArgumentException("Amount has more fractional digits than the money unit permits");
+            }
+            decimalAmount = rounded;
         }
 
         try {
