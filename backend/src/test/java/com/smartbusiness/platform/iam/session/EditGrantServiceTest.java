@@ -106,7 +106,7 @@ class EditGrantServiceTest {
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
         Instant deadline = Instant.parse("2026-12-09T12:00:00Z");
         when(policyRepository.findByUserId(any(UUID.class))).thenReturn(Optional.of(
-                new EditGrantPolicy(USER_ID.value(), "code-hash", deadline)));
+                new EditGrantPolicy(USER_ID.value(), "code-hash", deadline, null)));
         when(passwordEncoder.matches(eq("QW3RTY"), eq("code-hash"))).thenReturn(true);
         EditGrantService service = new EditGrantService(
                 userRepository,
@@ -124,8 +124,61 @@ class EditGrantServiceTest {
         }
         verify(userRepository, times(0)).findActivePasswordHash(USER_ID);
         verify(session).setAttribute(eq(EditGrantService.SESSION_ATTRIBUTE), grant);
+        verify(policyRepository).setGrantedUntil(eq(USER_ID.value()), eq(deadline), eq(USER_ID.toString()));
         verify(auditService).record(
                 eq("request-1"), eq(USER_ID.toString()), eq(USER_ID.toString()), eq("EDIT_GRANT"), eq("SUCCESS"));
+    }
+
+    /** 解锁凭证持久到用户：会话没了（换标签页、重新登录）也不需要重新输码。 */
+    @Test
+    void persistentGrantAppliesWithoutSessionProof() {
+        IamUserRepository userRepository = mock(IamUserRepository.class);
+        EditGrantPolicyRepository policyRepository = mock(EditGrantPolicyRepository.class);
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpSession session = mock(HttpSession.class);
+        when(request.getSession(false)).thenReturn(session);
+        when(session.getAttribute(EditGrantService.SESSION_ATTRIBUTE)).thenReturn(null);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        IamPrincipal principal = new IamPrincipal(
+                USER_ID, "manager", "Manager", "stored-hash", Set.of(), Set.of(), DataScopeContext.denyAll(), true);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
+        Instant grantedUntil = Instant.parse("2026-12-08T01:00:00Z");
+        when(policyRepository.findByUserId(any(UUID.class))).thenReturn(Optional.of(
+                new EditGrantPolicy(USER_ID.value(), "code-hash", Instant.parse("2026-12-09T12:00:00Z"), grantedUntil)));
+        EditGrantService service = new EditGrantService(
+                userRepository, policyRepository, mock(PasswordEncoder.class), new IamProperties(),
+                Clock.fixed(Instant.parse("2026-12-08T00:30:00Z"), ZoneOffset.UTC),
+                new InMemoryFailureRateLimiter(Clock.fixed(Instant.parse("2026-12-08T00:30:00Z"), ZoneOffset.UTC)),
+                mock(SecurityAuditService.class));
+
+        assertEquals(grantedUntil, service.validUntil());
+        service.requireValidGrant(USER_ID);
+    }
+
+    /** 管理员把截止时间调早即等于撤销，不必等持久凭证自然到期。 */
+    @Test
+    void adminDeadlineShortensPersistentGrant() {
+        EditGrantPolicyRepository policyRepository = mock(EditGrantPolicyRepository.class);
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        HttpSession session = mock(HttpSession.class);
+        when(request.getSession(false)).thenReturn(session);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        IamPrincipal principal = new IamPrincipal(
+                USER_ID, "manager", "Manager", "stored-hash", Set.of(), Set.of(), DataScopeContext.denyAll(), true);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
+        when(policyRepository.findByUserId(any(UUID.class))).thenReturn(Optional.of(new EditGrantPolicy(
+                USER_ID.value(), "code-hash", Instant.parse("2026-12-08T00:20:00Z"), Instant.parse("2026-12-08T01:00:00Z"))));
+        EditGrantService service = new EditGrantService(
+                mock(IamUserRepository.class), policyRepository, mock(PasswordEncoder.class), new IamProperties(),
+                Clock.fixed(Instant.parse("2026-12-08T00:30:00Z"), ZoneOffset.UTC),
+                new InMemoryFailureRateLimiter(Clock.fixed(Instant.parse("2026-12-08T00:30:00Z"), ZoneOffset.UTC)),
+                mock(SecurityAuditService.class));
+
+        assertEquals(null, service.validUntil());
+        BusinessException exception = assertThrows(BusinessException.class, () -> service.requireValidGrant(USER_ID));
+        assertEquals("EDIT_GRANT_REQUIRED", exception.code());
     }
 
     @Test
@@ -147,7 +200,7 @@ class EditGrantServiceTest {
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
         Instant pastDeadline = Instant.parse("2026-12-07T00:00:00Z");
         when(policyRepository.findByUserId(any(UUID.class))).thenReturn(Optional.of(
-                new EditGrantPolicy(USER_ID.value(), "code-hash", pastDeadline)));
+                new EditGrantPolicy(USER_ID.value(), "code-hash", pastDeadline, null)));
         when(passwordEncoder.matches(anyString(), eq("code-hash"))).thenReturn(true);
         EditGrantService service = new EditGrantService(
                 userRepository,

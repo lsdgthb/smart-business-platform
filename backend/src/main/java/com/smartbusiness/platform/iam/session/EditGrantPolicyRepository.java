@@ -21,7 +21,7 @@ public class EditGrantPolicyRepository {
 
     public Optional<EditGrantPolicy> findByUserId(UUID userId) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
-                SELECT user_id, code_hash, grant_expires_at
+                SELECT user_id, code_hash, grant_expires_at, granted_until
                 FROM user_edit_grant_policy
                 WHERE user_id = ?
                 """, userId.toString());
@@ -52,18 +52,33 @@ public class EditGrantPolicyRepository {
                 """, pattern, pattern);
     }
 
-    /** 设置或清除随机编辑密码；已存在策略行时仅覆盖密码字段，不动截止时间。 */
+    /** 设置或清除随机编辑密码；已存在策略行时仅覆盖密码字段，不动截止时间。换码即要求重新解锁。 */
     public void upsertCodeHash(UUID userId, String codeHash, String actorId) {
         jdbcTemplate.update("""
                 INSERT INTO user_edit_grant_policy
-                    (id, user_id, code_hash, grant_expires_at, version, created_at, created_by, updated_at, updated_by)
-                VALUES (?, ?, ?, NULL, 0, UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6), ?)
+                    (id, user_id, code_hash, grant_expires_at, granted_until, version, created_at, created_by, updated_at, updated_by)
+                VALUES (?, ?, ?, NULL, NULL, 0, UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6), ?)
                 ON DUPLICATE KEY UPDATE
                     code_hash = VALUES(code_hash),
+                    granted_until = NULL,
                     updated_at = VALUES(updated_at),
                     updated_by = VALUES(updated_by),
                     version = version + 1
                 """, UUID.randomUUID().toString(), userId.toString(), codeHash, actorId, actorId);
+    }
+
+    /** 记录本次解锁的持久到期时间，使授权在会话失效或重新登录后依然有效。 */
+    public void setGrantedUntil(UUID userId, Instant expiresAt, String actorId) {
+        jdbcTemplate.update("""
+                INSERT INTO user_edit_grant_policy
+                    (id, user_id, code_hash, grant_expires_at, granted_until, version, created_at, created_by, updated_at, updated_by)
+                VALUES (?, ?, NULL, NULL, ?, 0, UTC_TIMESTAMP(6), ?, UTC_TIMESTAMP(6), ?)
+                ON DUPLICATE KEY UPDATE
+                    granted_until = VALUES(granted_until),
+                    updated_at = VALUES(updated_at),
+                    updated_by = VALUES(updated_by),
+                    version = version + 1
+                """, UUID.randomUUID().toString(), userId.toString(), expiresAt, actorId, actorId);
     }
 
     /** 设置或清除授权截止时间；不改密码字段。 */
@@ -84,7 +99,8 @@ public class EditGrantPolicyRepository {
         return new EditGrantPolicy(
                 UUID.fromString(String.valueOf(row.get("user_id"))),
                 row.get("code_hash") == null ? null : String.valueOf(row.get("code_hash")),
-                toInstant(row.get("grant_expires_at")));
+                toInstant(row.get("grant_expires_at")),
+                toInstant(row.get("granted_until")));
     }
 
     /** MySQL 驱动可能返回 Timestamp 或 LocalDateTime，统一转 Instant（库内存 UTC）。 */

@@ -94,6 +94,8 @@ public final class EditGrantService {
             throw new BusinessException(HttpStatus.UNPROCESSABLE_ENTITY, "EDIT_GRANT_DEADLINE_PASSED");
         }
         EditGrant grant = new EditGrant(userId, expiresAt);
+        // 凭证同时持久到用户策略行：会话过期、换标签页或重新登录都不必再输一次编辑码。
+        policyRepository.setGrantedUntil(userId.value(), expiresAt, principal.userId().toString());
         request.getSession(true).setAttribute(SESSION_ATTRIBUTE, grant);
         auditService.record(requestId, principal.userId().toString(), principal.userId().toString(), "EDIT_GRANT", "SUCCESS");
         return grant;
@@ -130,10 +132,34 @@ public final class EditGrantService {
         auditService.record(requestId(request), principal.userId().toString(), principal.userId().toString(), "EDIT_GRANT", "REVOKED");
     }
 
+    /**
+     * 当前编辑授权：先取本会话凭证，再退到按用户持久保存的凭证。
+     * 持久凭证受管理员设置的截止时间约束——把截止时间调早（或清除验证码）即可即时撤销，无需等待到期。
+     */
     private EditGrant currentGrant() {
         HttpSession session = request().getSession(false);
         Object value = session == null ? null : session.getAttribute(SESSION_ATTRIBUTE);
-        return value instanceof EditGrant grant ? grant : null;
+        if (value instanceof EditGrant grant && clock.instant().isBefore(grant.expiresAt())) return grant;
+        IamPrincipal principal = authenticatedPrincipal();
+        if (principal == null) return null;
+        return policyRepository.findByUserId(principal.userId().value())
+                .map(policy -> persistentGrant(principal.userId(), policy))
+                .orElse(null);
+    }
+
+    /** 只在已认证时查询持久授权；无认证上下文时返回 null，避免把 EDIT_GRANT_REQUIRED 变成鉴权异常。 */
+    private IamPrincipal authenticatedPrincipal() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getPrincipal() instanceof IamPrincipal principal ? principal : null;
+    }
+
+    private EditGrant persistentGrant(UserId userId, EditGrantPolicy policy) {
+        Instant expiresAt = policy.grantedUntil();
+        if (expiresAt == null) return null;
+        if (policy.grantExpiresAt() != null && policy.grantExpiresAt().isBefore(expiresAt)) {
+            expiresAt = policy.grantExpiresAt();
+        }
+        return clock.instant().isBefore(expiresAt) ? new EditGrant(userId, expiresAt) : null;
     }
 
     private IamPrincipal currentPrincipal() {
