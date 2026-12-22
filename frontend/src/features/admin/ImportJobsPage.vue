@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import ImportPreviewDialog from './ImportPreviewDialog.vue'
 import type { ImportPreview } from './importTypes'
 import { useAuthStore } from '@/stores/auth'
+import { uuid } from '@/utils/identifier'
 
 type Module = 'BUDGET' | 'CONTRACT'
 type JobStatus = 'UPLOADED' | 'INVALID' | 'VALIDATED' | 'CONFIRMED'
@@ -80,7 +81,7 @@ async function confirm() {
   if (!job.value || job.value.status !== 'VALIDATED' || working.value) return
   error.value = ''; working.value = true
   try {
-    const key = confirmationKey.value ?? crypto.randomUUID()
+    const key = confirmationKey.value ?? uuid()
     confirmationKey.value = key
     job.value = await readJob(await write(`/api/v1/import-jobs/${job.value.id}/confirm`, undefined, { 'Idempotency-Key': key }))
   } catch (reason) { error.value = reason instanceof Error ? reason.message : '确认导入未完成。' } finally { working.value = false }

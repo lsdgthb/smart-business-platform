@@ -1,12 +1,18 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
-import { beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Pinia } from 'pinia'
 
 import ImportJobsPage from './ImportJobsPage.vue'
 import { useAuthStore } from '@/stores/auth'
 
 let pinia: Pinia
+const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, 'crypto')
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  if (originalCrypto) Object.defineProperty(globalThis, 'crypto', originalCrypto)
+})
 
 beforeEach(() => {
   pinia = createPinia()
@@ -29,5 +35,47 @@ it('separates current re-import files from readable business exports with Chines
   expect(page.text()).toContain('年度预算（元）')
   expect(page.text()).not.toContain('下载 v2 模板')
   expect(page.get('a[href="/api/v1/business-exports/budget-years/2026"]').attributes('href')).toBe('/api/v1/business-exports/budget-years/2026')
+  wrapper.unmount()
+})
+
+// 用 http://内网IP 访问时浏览器不暴露 crypto.randomUUID，确认写入不能因此崩掉。
+it('在没有 crypto.randomUUID 的非安全上下文中仍能确认写入并复用幂等键', async () => {
+  Object.defineProperty(globalThis, 'crypto', {
+    configurable: true,
+    value: { getRandomValues: (buffer: Uint8Array) => { for (let index = 0; index < buffer.length; index++) buffer[index] = (index * 37 + 11) % 256; return buffer } },
+  })
+  const auth = useAuthStore()
+  auth.currentUser = {
+    userId: '11111111-1111-1111-1111-111111111111', displayName: 'Importer', roles: [], permissions: ['BUDGET_EDIT'],
+    dataScope: { kind: 'ALL', departmentIds: [], businessGroupIds: [], ownerIds: [] }, editGrantExpiresAt: null,
+  }
+  const job = { id: 'job-1', module: 'BUDGET', year: 2026, status: 'VALIDATED', rowCount: 1, validRowCount: 1, errorCount: 0, errorSummary: null }
+  const response = (body: unknown) => ({ ok: true, json: async () => body }) as Response
+  const fetch = vi.fn((path: string, _init?: RequestInit) => Promise.resolve(
+    path === '/api/v1/auth/csrf'
+      ? response({ token: 'csrf', headerName: 'X-XSRF-TOKEN' })
+      : response(job)))
+  const idempotencyKeys = () => fetch.mock.calls
+    .filter(([path]) => path === '/api/v1/import-jobs/job-1/confirm')
+    .map(([, init]) => (init?.headers as Record<string, string>)['Idempotency-Key'])
+  vi.stubGlobal('fetch', fetch)
+
+  const wrapper = mount(ImportJobsPage, { global: { plugins: [pinia] } })
+  const file = new File(['x'], 'budget.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const input = wrapper.get('input[type="file"]')
+  vi.spyOn(input.element as HTMLInputElement, 'files', 'get').mockReturnValue([file] as unknown as FileList)
+  await input.trigger('change')
+  await wrapper.get('button:not([disabled])').trigger('click')
+  await vi.waitFor(() => expect(wrapper.find('.task').exists()).toBe(true))
+
+  await wrapper.get('.confirm').trigger('click')
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(
+    '/api/v1/import-jobs/job-1/confirm',
+    expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ 'Idempotency-Key': expect.stringMatching(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/) }) }),
+  ))
+  const firstKey = idempotencyKeys().at(-1)
+  await wrapper.get('.confirm').trigger('click')
+  await vi.waitFor(() => expect(idempotencyKeys().length).toBe(2))
+  expect(idempotencyKeys().at(-1)).toBe(firstKey)
   wrapper.unmount()
 })

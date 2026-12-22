@@ -1,6 +1,7 @@
 import type { ContractClauseTerms, ContractExecutionLine, ContractMainDetails, ContractSheetItem } from './contractApi'
 import type { SheetConflictDetail } from '@/stores/sheetDraft'
 import { formatYuanAmount } from '@/utils/money'
+import { uuid } from '@/utils/identifier'
 export { ownershipChoices, type OwnershipChoice } from '@/app/dataScopeOwnership'
 
 export type ContractGridRow = ContractSheetItem & {
@@ -103,7 +104,7 @@ export function editTaxBasis(
 }
 
 export function blankContract(year: number, contractNumber: string, name: string, firstClause: string): ContractSheetItem {
-  return { id: crypto.randomUUID(), version: '', year, contractNumber, name, active: true,
+  return { id: uuid(), version: '', year, contractNumber, name, active: true,
     executionLines: [{ ...insertClauseAtTop([])[0]!, clause: { text: firstClause || null } }],
     referenceCounts: { budgetProjects: 0, paymentAllocations: 0, incidents: 0 } }
 }
@@ -112,7 +113,7 @@ export function insertClauseAtTop(lines: ContractExecutionLine[]): ContractExecu
   const ordered = [...lines].sort(lineOrder)
   const first = ordered[0]?.sortOrder ?? 1000
   const shifted = first > 0 ? ordered : ordered.map((line, index) => ({ ...line, sortOrder: 1000 + index }))
-  return [{ id: crypto.randomUUID(), version: '', sortOrder: (first || 1000) - 1, active: true, paymentStatus: 'UNPAID', clause: {} }, ...shifted]
+  return [{ id: uuid(), version: '', sortOrder: (first || 1000) - 1, active: true, paymentStatus: 'UNPAID', clause: {} }, ...shifted]
 }
 
 function lineOrder(a: ContractExecutionLine, b: ContractExecutionLine): number {
