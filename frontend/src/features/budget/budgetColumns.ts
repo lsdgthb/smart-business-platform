@@ -82,7 +82,7 @@ export const IT_CATEGORY_LABELS: Record<string, string> = {
   IT_DATA_CAPABILITY_BUILDING: '数据能力建设',
 }
 export const STOCK_STATUS_LABELS: Record<string, string> = { STOCK_EXISTING: '存量', STOCK_NEW: '新增' }
-export const BUSINESS_GROUP_NAMES = ['数字租赁组', 'AI应用组', '数据组', '应用运维组', 'pmo组', '保障组']
+export const BUSINESS_GROUP_NAMES = ['数字租赁组', 'AI应用组', '数据组', '应用运维组', 'pmo组', '保障组', '综合组']
 export const PAYMENT_STATUS_LABELS: Record<string, string> = { PAID: '已支付', ACCRUED: '已计提' }
 /** 信息科技投入下拉选项（存中文文本）。 */
 export const TECH_INVESTMENT_OPTIONS = [

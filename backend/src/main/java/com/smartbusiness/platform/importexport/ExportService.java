@@ -467,7 +467,7 @@ public final class ExportService {
                 text(contract.techInvestmentType()));
     }
 
-    private static final List<String> BUSINESS_GROUP_NAMES = List.of("数字租赁组", "AI应用组", "数据组", "应用运维组", "pmo组", "保障组");
+    private static final List<String> BUSINESS_GROUP_NAMES = List.of("数字租赁组", "AI应用组", "数据组", "应用运维组", "pmo组", "保障组", "综合组");
     private static final List<String> TECH_INVESTMENT_OPTIONS = List.of(
             "1-基础设施建设投入", "2-电子设备采购投入", "3-软件采购投入", "4-系统开发项目投入",
             "5-系统运维投入", "6-信息科技咨询投入", "7-信息科技人力资源费用", "8-其他投入");
