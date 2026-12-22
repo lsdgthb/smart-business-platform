@@ -155,7 +155,8 @@ public final class ExportService {
         dropdown(columns, "组别", BUSINESS_GROUP_NAMES);
         dropdown(columns, "存量/新增", dictionaryLabelsAt("BUDGET_STOCK_STATUS", year, 1));
         dropdown(columns, "领域分类", dictionaryLabelsAt("BUDGET_IT_CATEGORY", year, 1));
-        dropdown(columns, "支付状态", dictionaryLabelsAt("BUDGET_PAYMENT_STATUS", year, 1));
+        // 预算明细的支付状态在领域层只接受已支付/已计提（无需支付仅用于合同条款），选项不能直接取整本字典。
+        dropdown(columns, "支付状态", CONTRACT_ACCRUAL_STATUSES);
         String quarters = letter(columns, "一季度") + "{row}:" + letter(columns, "四季度") + "{row}";
         computed(columns, "本年度预计支出", "=IF(COUNT(" + quarters + ")=0,\"\",SUM(" + quarters + "))");
         computed(columns, "支付金额（不含税）", difference(columns, "支付金额（含税）", "税额"));

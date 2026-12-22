@@ -429,11 +429,11 @@ public class BudgetDetailApplicationService {
         return values;
     }
 
-    /** 本年度预计支出 = 一季度 + 二季度 + 三季度 + 四季度。 */
+    /** 本年度预计支出 = 一季度 + 二季度 + 三季度 + 四季度；空白季度按 0 处理（List.of 不接受 null）。 */
     private static MoneyCents quarterSumCents(BudgetDetailProjectCommand command) {
         long sum = 0;
         try {
-            for (MoneyCents value : List.of(command.quarterOneTotalCents(), command.quarterTwoTotalCents(),
+            for (MoneyCents value : java.util.Arrays.asList(command.quarterOneTotalCents(), command.quarterTwoTotalCents(),
                     command.quarterThreeTotalCents(), command.quarterFourTotalCents())) {
                 sum = Math.addExact(sum, value == null ? 0 : value.value());
             }

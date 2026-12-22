@@ -44,6 +44,8 @@ import com.smartbusiness.platform.importexport.ImportModels.Job;
 import com.smartbusiness.platform.importexport.ImportModels.Preview;
 import com.smartbusiness.platform.importexport.ImportModels.StagingRow;
 import com.smartbusiness.platform.importexport.ImportModels.Status;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -55,6 +57,8 @@ import org.springframework.web.multipart.MultipartFile;
 /** Owns the hard boundary between untrusted spreadsheet cells and trusted domain write commands. */
 @Service
 public class ImportService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ImportService.class);
     private static final String XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private static final int MAX_ROOTS = BatchMutationLimits.MAX_ROOTS;
 
@@ -223,6 +227,9 @@ public class ImportService {
             try {
                 preflight(job, row.command(), principal, row.rowNumber());
             } catch (RuntimeException failure) {
+                // 领域预检的失败会被折叠成行错误；不落日志的话，DOMAIN_REJECTED 这类兜底码无法定位根因。
+                LOGGER.warn("Import preflight rejected row {} with {}: {}",
+                        row.rowNumber(), errorCode(failure), failure.toString(), failure);
                 errors.add(new Error(row.rowNumber(), null, errorCode(failure), "未通过现有年度、字典、合同、范围或编辑授权校验。"));
             }
         }
