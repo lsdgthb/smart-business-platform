@@ -358,7 +358,9 @@ public class ImportService {
             try {
                 prepared.add(new Prepared(first.rowNumber(), clauseContract(aggregateRows, context)));
             } catch (FieldFailure failure) {
-                errors.add(new Error(first.rowNumber(), failure.column(), failure.code(), "同一合同的多行值不一致或字段非法。"));
+                errors.add(new Error(first.rowNumber(), failure.column(), failure.code(),
+                        "同一合同编号的多行必须使用相同的合同名称等合同级字段；"
+                                + "如要创建多份合同，请为每份合同填写不同的合同编号（同一合同的第 2 行起编号留空即沿用上一行）。"));
             } catch (RuntimeException failure) {
                 errors.add(new Error(first.rowNumber(), null, "ROW_INVALID", "合同条款行无法转换为受控业务命令。"));
             }
