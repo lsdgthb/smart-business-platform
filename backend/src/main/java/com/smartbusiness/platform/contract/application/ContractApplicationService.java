@@ -67,6 +67,7 @@ public class ContractApplicationService implements PaymentAllocationSource {
     private final ContractMapper contractMapper;
     private final BudgetMapper budgetMapper;
     private final DictionaryResolver dictionaryResolver;
+    private final ContractDepartmentOptionService departmentOptions;
     private final FiscalYearService fiscalYearService;
     private final AuthorizationGuard authorizationGuard;
     private final IdempotencyService idempotencyService;
@@ -80,6 +81,7 @@ public class ContractApplicationService implements PaymentAllocationSource {
             ContractMapper contractMapper,
             BudgetMapper budgetMapper,
             DictionaryResolver dictionaryResolver,
+            ContractDepartmentOptionService departmentOptions,
             FiscalYearService fiscalYearService,
             AuthorizationGuard authorizationGuard,
             IdempotencyService idempotencyService,
@@ -91,6 +93,7 @@ public class ContractApplicationService implements PaymentAllocationSource {
         this.contractMapper = contractMapper;
         this.budgetMapper = budgetMapper;
         this.dictionaryResolver = dictionaryResolver;
+        this.departmentOptions = departmentOptions;
         this.fiscalYearService = fiscalYearService;
         this.authorizationGuard = authorizationGuard;
         this.idempotencyService = idempotencyService;
@@ -573,6 +576,10 @@ public class ContractApplicationService implements PaymentAllocationSource {
         requireChangedDictionary(command.tb1Code(), "CONTRACT_TB1", year, before, "tb1_code");
         requireChangedDictionary(command.tb2Code(), "CONTRACT_TB2", year, before, "tb2_code");
         requireChangedDictionary(command.tb3Code(), "CONTRACT_TB3", year, before, "tb3_code");
+        UUID requestDepartmentId = command.details() == null ? null : command.details().requestDepartmentId();
+        UUID costDepartmentId = command.details() == null ? null : command.details().costDepartmentId();
+        requireChangedDepartment(requestDepartmentId, before, "request_department_id");
+        requireChangedDepartment(costDepartmentId, before, "cost_department_id");
         for (ContractExecutionLineCommand line : command.executionLines()) {
             if (line.clause() == null) requireDictionary(line.paymentStageCode(), "CONTRACT_PAYMENT_STAGE", year);
         }
@@ -584,6 +591,12 @@ public class ContractApplicationService implements PaymentAllocationSource {
 
     private void requireDictionary(String code, String type, int year) {
         if (code != null) dictionaryResolver.requireActive(code, type, year);
+    }
+
+    private void requireChangedDepartment(UUID id, Map<String, Object> before, String column) {
+        if (!Objects.equals(id, uuidValue(before, column))) {
+            departmentOptions.requireActive(id);
+        }
     }
 
     private ContractSheetItem loadItem(UUID id) {

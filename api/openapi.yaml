@@ -144,6 +144,107 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/admin/users:
+    get:
+      tags: [UserAdministration]
+      operationId: listManagedUsers
+      summary: 分页查询活动用户
+      description: 仅 PLATFORM_ADMIN 且拥有 IAM_ADMIN 的会话可以访问；管理员账号包含在结果中但不可管理。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: keyword, in: query, required: false, schema: {type: string, maxLength: 160, default: ''}}
+        - {name: page, in: query, required: false, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: pageSize, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+      responses:
+        '200':
+          description: 用户分页结果。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ManagedUserPage'}}}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    post:
+      tags: [UserAdministration]
+      operationId: createManagedUser
+      summary: 新增普通用户
+      description: 仅 PLATFORM_ADMIN、IAM_ADMIN、ALL 数据范围且持有有效编辑授权的管理员可调用；服务端固定授予 PLATFORM_USER 与 ALL 数据范围。
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateManagedUserRequest'}}}
+      responses:
+        '201':
+          description: 新建用户，不含密码或密码哈希。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ManagedUser'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/admin/users/{userId}:
+    parameters:
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [UserAdministration]
+      operationId: updateManagedUser
+      summary: 修改普通用户姓名和报表权限
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateManagedUserRequest'}}}
+      responses:
+        '200':
+          description: 修改后的用户。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ManagedUser'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+    delete:
+      tags: [UserAdministration]
+      operationId: deleteManagedUser
+      summary: 逻辑删除普通用户并撤销其会话
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - {name: version, in: query, required: true, schema: {$ref: '#/components/schemas/Version'}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      responses:
+        '200':
+          description: 删除结果。
+          content: {application/json: {schema: {$ref: '#/components/schemas/DeletedManagedUser'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/admin/users/{userId}/reset-password:
+    post:
+      tags: [UserAdministration]
+      operationId: resetManagedUserPassword
+      summary: 重置普通用户密码并撤销其全部会话
+      security: [{sessionCookie: [], csrfCookie: [], csrfHeader: []}]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ResetManagedUserPasswordRequest'}}}
+      responses:
+        '200':
+          description: 更新版本后的用户；不返回密码或密码哈希。
+          content: {application/json: {schema: {$ref: '#/components/schemas/ManagedUser'}}}
+        '400': {$ref: '#/components/responses/MissingRequiredHeader'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ValidationFailed'}
   /api/v1/fiscal-years:
     get:
       tags: [FiscalYears]
@@ -389,6 +490,23 @@ paths:
         '401': {$ref: '#/components/responses/AuthenticationRequired'}
         '403': {$ref: '#/components/responses/AccessDenied'}
         '422': {$ref: '#/components/responses/ValidationFailed'}
+  /api/v1/contracts/department-options:
+    get:
+      tags: [Contracts]
+      operationId: listContractDepartmentOptions
+      summary: 读取合同请购部门和费用归口部门的固定候选。
+      description: 需要 CONTRACT_VIEW。两列共享同一组已启用候选，返回稳定标识和中文名称。
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: 按业务顺序排列的已启用部门候选。
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ContractDepartmentOption'}
+        '401': {$ref: '#/components/responses/AuthenticationRequired'}
+        '403': {$ref: '#/components/responses/AccessDenied'}
   /api/v1/contract-years/{year}/sheet/clause-batch-save:
     post:
       tags: [Contracts]
@@ -1564,6 +1682,76 @@ components:
               items:
                 type: string
                 format: uuid
+    ReportPermission:
+      type: string
+      enum: [BUDGET_VIEW, BUDGET_EDIT, CONTRACT_VIEW, CONTRACT_EDIT, INCIDENT_VIEW, INCIDENT_EDIT, OVERVIEW_VIEW]
+    ManagedUser:
+      type: object
+      additionalProperties: false
+      required: [id, username, displayName, role, permissions, manageable, version]
+      properties:
+        id: {type: string, format: uuid}
+        username: {type: string, maxLength: 128}
+        displayName: {type: string, maxLength: 160}
+        role: {type: string, enum: [管理员, 普通用户]}
+        permissions:
+          type: array
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/ReportPermission'}
+        manageable: {type: boolean}
+        version: {$ref: '#/components/schemas/Version'}
+    ManagedUserPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, total, hasNext]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ManagedUser'}}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+        total: {type: integer, format: int64, minimum: 0}
+        hasNext: {type: boolean}
+    CreateManagedUserRequest:
+      type: object
+      additionalProperties: false
+      required: [username, displayName, password, confirmPassword, permissions]
+      properties:
+        username: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._-]+$'}
+        displayName: {type: string, minLength: 1, maxLength: 160}
+        password: {type: string, minLength: 1, maxLength: 1024, format: password, writeOnly: true}
+        confirmPassword: {type: string, minLength: 1, maxLength: 1024, format: password, writeOnly: true}
+        permissions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/ReportPermission'}
+    UpdateManagedUserRequest:
+      type: object
+      additionalProperties: false
+      required: [displayName, permissions, version]
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 160}
+        permissions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/ReportPermission'}
+        version: {$ref: '#/components/schemas/Version'}
+    ResetManagedUserPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [password, confirmPassword, version]
+      properties:
+        password: {type: string, minLength: 1, maxLength: 1024, format: password, writeOnly: true}
+        confirmPassword: {type: string, minLength: 1, maxLength: 1024, format: password, writeOnly: true}
+        version: {$ref: '#/components/schemas/Version'}
+    DeletedManagedUser:
+      type: object
+      additionalProperties: false
+      required: [id, username, version]
+      properties:
+        id: {type: string, format: uuid}
+        username: {type: string, maxLength: 128}
+        version: {$ref: '#/components/schemas/Version'}
     FiscalYearNumber:
       type: integer
       minimum: 1000
@@ -2128,6 +2316,13 @@ components:
         name: {type: string}
         active: {type: boolean}
         version: {$ref: '#/components/schemas/Version'}
+    ContractDepartmentOption:
+      type: object
+      additionalProperties: false
+      required: [id, label]
+      properties:
+        id: {type: string, format: uuid}
+        label: {type: string, minLength: 1, maxLength: 255}
     BudgetProjectQueryRequest:
       type: object
       additionalProperties: false

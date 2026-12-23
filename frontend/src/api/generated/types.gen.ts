@@ -258,6 +258,48 @@ export type SessionInfo = {
     };
 };
 
+export type ReportPermission = 'BUDGET_VIEW' | 'BUDGET_EDIT' | 'CONTRACT_VIEW' | 'CONTRACT_EDIT' | 'INCIDENT_VIEW' | 'INCIDENT_EDIT' | 'OVERVIEW_VIEW';
+
+export type ManagedUser = {
+    id: string;
+    username: string;
+    displayName: string;
+    role: '管理员' | '普通用户';
+    permissions: Array<ReportPermission>;
+    manageable: boolean;
+    version: Version;
+};
+
+export type ManagedUserPage = {
+    items: Array<ManagedUser>;
+    page: number;
+    pageSize: number;
+    total: number;
+    hasNext: boolean;
+};
+
+export type CreateManagedUserRequest = {
+    username: string;
+    displayName: string;
+    permissions: Array<ReportPermission>;
+};
+
+export type UpdateManagedUserRequest = {
+    displayName: string;
+    permissions: Array<ReportPermission>;
+    version: Version;
+};
+
+export type ResetManagedUserPasswordRequest = {
+    version: Version;
+};
+
+export type DeletedManagedUser = {
+    id: string;
+    username: string;
+    version: Version;
+};
+
 /**
  * 四位业务年度。
  */
@@ -623,6 +665,11 @@ export type ContractOption = {
     name: string;
     active: boolean;
     version: Version;
+};
+
+export type ContractDepartmentOption = {
+    id: string;
+    label: string;
 };
 
 export type BudgetProjectQueryRequest = {
@@ -1268,6 +1315,20 @@ export type LoginRequestWritable = {
     password: string;
 };
 
+export type CreateManagedUserRequestWritable = {
+    username: string;
+    displayName: string;
+    password: string;
+    confirmPassword: string;
+    permissions: Array<ReportPermission>;
+};
+
+export type ResetManagedUserPasswordRequestWritable = {
+    password: string;
+    confirmPassword: string;
+    version: Version;
+};
+
 export type NullableDictionaryCodeWritable = DictionaryCode | null;
 
 export type BudgetProjectBatchSaveResponseWritable = {
@@ -1551,6 +1612,239 @@ export type GrantEditAuthorizationResponses = {
 };
 
 export type GrantEditAuthorizationResponse = GrantEditAuthorizationResponses[keyof GrantEditAuthorizationResponses];
+
+export type ListManagedUsersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        keyword?: string;
+        page?: number;
+        pageSize?: number;
+    };
+    url: '/api/v1/admin/users';
+};
+
+export type ListManagedUsersErrors = {
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type ListManagedUsersError = ListManagedUsersErrors[keyof ListManagedUsersErrors];
+
+export type ListManagedUsersResponses = {
+    /**
+     * 用户分页结果。
+     */
+    200: ManagedUserPage;
+};
+
+export type ListManagedUsersResponse = ListManagedUsersResponses[keyof ListManagedUsersResponses];
+
+export type CreateManagedUserData = {
+    body: CreateManagedUserRequestWritable;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/users';
+};
+
+export type CreateManagedUserErrors = {
+    /**
+     * 缺少必填请求头，响应 code 为 MISSING_REQUIRED_HEADER。
+     */
+    400: ApiProblem;
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    409: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type CreateManagedUserError = CreateManagedUserErrors[keyof CreateManagedUserErrors];
+
+export type CreateManagedUserResponses = {
+    /**
+     * 新建用户，不含密码或密码哈希。
+     */
+    201: ManagedUser;
+};
+
+export type CreateManagedUserResponse = CreateManagedUserResponses[keyof CreateManagedUserResponses];
+
+export type DeleteManagedUserData = {
+    body?: never;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path: {
+        userId: string;
+    };
+    query: {
+        version: Version;
+    };
+    url: '/api/v1/admin/users/{userId}';
+};
+
+export type DeleteManagedUserErrors = {
+    /**
+     * 缺少必填请求头，响应 code 为 MISSING_REQUIRED_HEADER。
+     */
+    400: ApiProblem;
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    404: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    409: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type DeleteManagedUserError = DeleteManagedUserErrors[keyof DeleteManagedUserErrors];
+
+export type DeleteManagedUserResponses = {
+    /**
+     * 删除结果。
+     */
+    200: DeletedManagedUser;
+};
+
+export type DeleteManagedUserResponse = DeleteManagedUserResponses[keyof DeleteManagedUserResponses];
+
+export type UpdateManagedUserData = {
+    body: UpdateManagedUserRequest;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path: {
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{userId}';
+};
+
+export type UpdateManagedUserErrors = {
+    /**
+     * 缺少必填请求头，响应 code 为 MISSING_REQUIRED_HEADER。
+     */
+    400: ApiProblem;
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    404: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    409: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type UpdateManagedUserError = UpdateManagedUserErrors[keyof UpdateManagedUserErrors];
+
+export type UpdateManagedUserResponses = {
+    /**
+     * 修改后的用户。
+     */
+    200: ManagedUser;
+};
+
+export type UpdateManagedUserResponse = UpdateManagedUserResponses[keyof UpdateManagedUserResponses];
+
+export type ResetManagedUserPasswordData = {
+    body: ResetManagedUserPasswordRequestWritable;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path: {
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{userId}/reset-password';
+};
+
+export type ResetManagedUserPasswordErrors = {
+    /**
+     * 缺少必填请求头，响应 code 为 MISSING_REQUIRED_HEADER。
+     */
+    400: ApiProblem;
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    404: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    409: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type ResetManagedUserPasswordError = ResetManagedUserPasswordErrors[keyof ResetManagedUserPasswordErrors];
+
+export type ResetManagedUserPasswordResponses = {
+    /**
+     * 更新版本后的用户；不返回密码或密码哈希。
+     */
+    200: ManagedUser;
+};
+
+export type ResetManagedUserPasswordResponse = ResetManagedUserPasswordResponses[keyof ResetManagedUserPasswordResponses];
 
 export type ListFiscalYearsData = {
     body?: never;
@@ -2020,6 +2314,35 @@ export type ListBudgetContractLibraryOptionsResponses = {
 };
 
 export type ListBudgetContractLibraryOptionsResponse = ListBudgetContractLibraryOptionsResponses[keyof ListBudgetContractLibraryOptionsResponses];
+
+export type ListContractDepartmentOptionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/contracts/department-options';
+};
+
+export type ListContractDepartmentOptionsErrors = {
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+};
+
+export type ListContractDepartmentOptionsError = ListContractDepartmentOptionsErrors[keyof ListContractDepartmentOptionsErrors];
+
+export type ListContractDepartmentOptionsResponses = {
+    /**
+     * 按业务顺序排列的已启用部门候选。
+     */
+    200: Array<ContractDepartmentOption>;
+};
+
+export type ListContractDepartmentOptionsResponse = ListContractDepartmentOptionsResponses[keyof ListContractDepartmentOptionsResponses];
 
 export type BatchSaveContractClauseLedgerData = {
     body: ContractClauseLedgerBatchSaveRequest;

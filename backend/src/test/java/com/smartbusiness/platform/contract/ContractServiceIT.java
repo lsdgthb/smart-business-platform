@@ -58,6 +58,8 @@ class ContractServiceIT {
     private static final String EDITOR_USERNAME = "contract.editor";
     private static final String READER_USERNAME = "contract.reader";
     private static final String PASSWORD = "integration-only-password";
+    private static final String FIRST_DEPARTMENT_ID = "d1800000-0000-4000-8000-000000000001";
+    private static final String LAST_DEPARTMENT_ID = "d1800000-0000-4000-8000-000000000050";
 
     @Container
     static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
@@ -120,6 +122,47 @@ class ContractServiceIT {
         ResponseEntity<JsonNode> duplicate = batchSave(editor, "number-two", List.of(contract("CN-2026-001", "重复编号")));
         assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode());
         assertEquals("CONTRACT_NUMBER_EXISTS", duplicate.getBody().path("code").asText());
+    }
+
+    @Test
+    void listsTheFixedContractDepartmentOptionsForContractViewers() {
+        SessionCookies reader = login(READER_USERNAME);
+
+        ResponseEntity<JsonNode> response = rest.exchange(
+                url("/api/v1/contracts/department-options"), HttpMethod.GET,
+                new HttpEntity<>(reader.headers()), JsonNode.class);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals(50, response.getBody().size());
+        assertEquals(FIRST_DEPARTMENT_ID, response.getBody().get(0).path("id").asText());
+        assertEquals("国开行", response.getBody().get(0).path("label").asText());
+        assertEquals(LAST_DEPARTMENT_ID, response.getBody().get(49).path("id").asText());
+        assertEquals("集团公司", response.getBody().get(49).path("label").asText());
+    }
+
+    @Test
+    void rejectsUnknownContractDepartmentIdsAndAcceptsSeededOptions() {
+        SessionCookies editor = login(EDITOR_USERNAME);
+        grantEditAuthorization(editor);
+        Map<String, Object> unknown = contract("CN-DEPARTMENT-UNKNOWN", "未知部门合同");
+        unknown.put("details", Map.of("requestDepartmentId", UUID.randomUUID().toString()));
+
+        ResponseEntity<JsonNode> rejected = clauseBatchSave(editor, 2026, "unknown-department", List.of(unknown));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, rejected.getStatusCode());
+        assertEquals("CONTRACT_DEPARTMENT_UNAVAILABLE", rejected.getBody().path("code").asText());
+
+        Map<String, Object> valid = contract("CN-DEPARTMENT-VALID", "有效部门合同");
+        valid.put("details", Map.of(
+                "requestDepartmentId", FIRST_DEPARTMENT_ID,
+                "costDepartmentId", LAST_DEPARTMENT_ID));
+        ResponseEntity<JsonNode> accepted = clauseBatchSave(editor, 2026, "valid-department", List.of(valid));
+
+        assertEquals(HttpStatus.OK, accepted.getStatusCode());
+        assertEquals(FIRST_DEPARTMENT_ID, accepted.getBody().path("items").get(0)
+                .path("details").path("requestDepartmentId").asText());
+        assertEquals(LAST_DEPARTMENT_ID, accepted.getBody().path("items").get(0)
+                .path("details").path("costDepartmentId").asText());
     }
 
     @Test

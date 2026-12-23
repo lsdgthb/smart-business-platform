@@ -34,6 +34,7 @@ public final class ReportingController {
 
     @GetMapping("/overview")
     public ReportingOverview overview(@RequestParam(required = false) Integer year) {
+        authorizationGuard.requirePermission("OVERVIEW_VIEW");
         IamPrincipal principal = authorizationGuard.requireAuthenticated();
         int effectiveYear = year == null ? BusinessClock.system().businessYear() : year;
         return metricQueryService.overview(effectiveYear, principal.dataScope(), principal.permissions());

@@ -15,6 +15,12 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class IamUserRepository {
 
+    private static final Set<String> REPORT_PERMISSION_CODES = Set.of(
+            "BUDGET_VIEW", "BUDGET_EDIT",
+            "CONTRACT_VIEW", "CONTRACT_EDIT",
+            "INCIDENT_VIEW", "INCIDENT_EDIT",
+            "OVERVIEW_VIEW");
+
     private final JdbcTemplate jdbcTemplate;
 
     public IamUserRepository(JdbcTemplate jdbcTemplate) {
@@ -102,12 +108,22 @@ public class IamUserRepository {
                 JOIN user_role ur ON ur.role_id = r.id
                 WHERE ur.user_id = ?
                 """, String.class, user.id()));
-        Set<String> permissions = Set.copyOf(jdbcTemplate.queryForList("""
+        Set<String> rolePermissions = Set.copyOf(jdbcTemplate.queryForList("""
                 SELECT DISTINCT p.permission_code FROM iam_permission p
                 JOIN role_permission rp ON rp.permission_id = p.id
                 JOIN user_role ur ON ur.role_id = rp.role_id
                 WHERE ur.user_id = ?
                 """, String.class, user.id()));
+        List<String> explicitReportPermissions = jdbcTemplate.queryForList("""
+                SELECT p.permission_code
+                FROM user_report_permission_profile profile
+                JOIN user_report_permission urp ON urp.user_id = profile.user_id
+                JOIN iam_permission p ON p.id = urp.permission_id
+                WHERE profile.user_id = ?
+                """, String.class, user.id());
+        Set<String> permissions = explicitReportPermissions.isEmpty()
+                ? rolePermissions
+                : mergeNonReportRolePermissions(rolePermissions, explicitReportPermissions);
         List<ScopeRow> scopes = jdbcTemplate.query("""
                 SELECT scope_type, scope_target_id FROM user_data_scope WHERE user_id = ?
                 """, (resultSet, rowNum) -> new ScopeRow(
@@ -119,6 +135,15 @@ public class IamUserRepository {
         return new IamPrincipal(
                 UserId.parse(user.id()), user.username(), user.displayName(), user.passwordHash(), roles, permissions,
                 DataScopeContext.of(all, departments, groups, owners), true);
+    }
+
+    private Set<String> mergeNonReportRolePermissions(
+            Set<String> rolePermissions,
+            List<String> explicitReportPermissions) {
+        java.util.HashSet<String> merged = new java.util.HashSet<>(rolePermissions);
+        merged.removeAll(REPORT_PERMISSION_CODES);
+        merged.addAll(explicitReportPermissions);
+        return Set.copyOf(merged);
     }
 
     private Set<UUID> scopeIds(List<ScopeRow> scopes, String type) {

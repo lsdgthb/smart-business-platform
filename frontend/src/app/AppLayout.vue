@@ -21,9 +21,11 @@ const props = defineProps<{ router: ApplicationRouter }>()
 const router = props.router
 const auth = useAuthStore()
 const permissions = computed(() => auth.currentUser?.permissions ?? [])
-const navigation = computed(() => visibleNavigation(permissions.value))
+const navigation = computed(() => visibleNavigation(permissions.value, auth.currentUser?.roles ?? []))
 const routeAllowed = computed(() => canUseRoute(props.router.currentRoute.value, permissions.value))
 const editGrantDialogVisible = ref(false)
+const loggingOut = ref(false)
+const logoutError = ref('')
 const { state: grantState } = useEditGrant()
 const editGrantPermissions = new Set(['BUDGET_EDIT', 'CONTRACT_EDIT', 'INCIDENT_EDIT', 'YEAR_MANAGE', 'DICTIONARY_MANAGE', 'IAM_ADMIN'])
 const canRequestEditGrant = computed(() => permissions.value.some((permission) => editGrantPermissions.has(permission)))
@@ -51,6 +53,19 @@ const activePage = computed<Component | null>(() => {
 
 function navigate(id: ApplicationRouteId): void {
   props.router.navigate(id)
+}
+
+async function logout(): Promise<void> {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  logoutError.value = ''
+  try {
+    await auth.logout()
+  } catch {
+    logoutError.value = '退出登录未完成，请稍后重试。'
+  } finally {
+    loggingOut.value = false
+  }
 }
 
 onErrorCaptured((error) => {
@@ -106,8 +121,10 @@ onErrorCaptured((error) => {
         <div class="session-actions">
           <span>{{ auth.currentUser?.displayName }}</span>
           <button v-if="canRequestEditGrant && !isSheet" type="button" data-testid="edit-grant-open" class="platform-button" @click="editGrantDialogVisible = true">{{ grantState === 'active' ? '续期编辑' : '启用编辑' }}</button>
+          <button type="button" data-testid="session-logout" class="session-logout" :disabled="loggingOut" @click="logout">{{ loggingOut ? '正在退出…' : '退出登录' }}</button>
         </div>
       </header>
+      <p v-if="logoutError" class="session-error" role="alert">{{ logoutError }}</p>
       <main class="app-content">
 
     <section v-if="applicationError" data-testid="application-error-page" class="error-page" role="alert" aria-labelledby="application-error-title">
@@ -147,6 +164,9 @@ onErrorCaptured((error) => {
 .app-header { min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; border-bottom: 1px solid var(--platform-line); color: var(--platform-muted); background: #fff; font-size: 12px; }
 .breadcrumb, .session-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .breadcrumb strong { color: var(--platform-ink); }
+.session-logout { padding: 3px 8px; border: 1px solid var(--platform-line); border-radius: 4px; background: #fff; color: var(--platform-ink); cursor: pointer; }
+.session-logout:disabled { cursor: wait; opacity: .65; }
+.session-error { margin: 0; padding: 6px 20px; border-bottom: 1px solid #f3c7c3; background: #fff4f2; color: #a12a27; font-size: 12px; }
 .app-content { min-width: 0; }
 .welcome-page h2, .welcome-page p, .error-page h2, .error-page p { margin: 0; }
 .welcome-page, .error-page { display: grid; gap: .5rem; max-width: 72rem; margin: 0 auto; padding: 2rem; }

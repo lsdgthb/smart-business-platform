@@ -47,7 +47,7 @@ class PlatformAdminPermissionMigrationIT {
         int permissionsBefore = count(jdbcTemplate, "iam_permission");
         int scopesBefore = count(jdbcTemplate, "user_data_scope");
 
-        migrateToLatest(dataSource);
+        migrateToV11(dataSource);
 
         assertEquals(1, jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
@@ -78,10 +78,11 @@ class PlatformAdminPermissionMigrationIT {
                 .migrate();
     }
 
-    private void migrateToLatest(DataSource dataSource) {
+    private void migrateToV11(DataSource dataSource) {
         Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")
+                .target(MigrationVersion.fromVersion("11"))
                 .load()
                 .migrate();
     }

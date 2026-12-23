@@ -141,7 +141,7 @@ class E2eFixtureInitializerPersistenceTest {
                 WHERE ur.user_id = ?
                 ORDER BY r.role_code
                 """, String.class, userId));
-        assertEquals(List.of("BUDGET_VIEW", "CONTRACT_VIEW", "INCIDENT_VIEW"), jdbc.queryForList("""
+        assertEquals(List.of("BUDGET_VIEW", "CONTRACT_VIEW", "INCIDENT_VIEW", "OVERVIEW_VIEW"), jdbc.queryForList("""
                 SELECT DISTINCT p.permission_code
                 FROM user_role ur
                 JOIN role_permission rp ON rp.role_id = ur.role_id

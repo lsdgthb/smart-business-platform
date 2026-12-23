@@ -51,7 +51,8 @@ public final class IamAdminInitializer implements ApplicationRunner {
                 "IAM_ADMIN", "YEAR_MANAGE", "DICTIONARY_MANAGE",
                 "BUDGET_VIEW", "BUDGET_EDIT",
                 "CONTRACT_VIEW", "CONTRACT_EDIT",
-                "INCIDENT_VIEW", "INCIDENT_EDIT");
+                "INCIDENT_VIEW", "INCIDENT_EDIT",
+                "OVERVIEW_VIEW");
 
         private final IamUserRepository userRepository;
         private final PasswordEncoder passwordEncoder;
