@@ -33,6 +33,7 @@ class IamAdminInitializerIT {
             "CONTRACT_EDIT", "CONTRACT_VIEW",
             "DICTIONARY_MANAGE", "IAM_ADMIN",
             "INCIDENT_EDIT", "INCIDENT_VIEW",
+            "OVERVIEW_VIEW",
             "YEAR_MANAGE");
 
     @Container
@@ -56,7 +57,7 @@ class IamAdminInitializerIT {
     @Test
     void createsExactlyOnePlatformAdministratorWithAllScopeAndExactCurrentPermissions() {
         assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM iam_user", Integer.class));
-        assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM iam_role", Integer.class));
+        assertEquals(2, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM iam_role", Integer.class));
 
         String userId = jdbcTemplate.queryForObject("SELECT id FROM iam_user WHERE username = ?", String.class, USERNAME);
         String passwordHash = jdbcTemplate.queryForObject("SELECT password_hash FROM iam_user WHERE id = ?", String.class, userId);

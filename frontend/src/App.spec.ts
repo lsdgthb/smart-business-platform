@@ -24,7 +24,7 @@ it('shows only permitted administration navigation and mounts the selected manag
   const fetch = vi.fn((path: string) => {
     if (path === '/api/v1/auth/me') {
       return Promise.resolve(new Response(JSON.stringify({
-        userId: '11111111-1111-1111-1111-111111111111', displayName: 'Manager', roles: [],
+        userId: '11111111-1111-1111-1111-111111111111', displayName: 'Manager', roles: ['PLATFORM_ADMIN'],
         permissions: ['YEAR_MANAGE'],
         dataScope: { kind: 'ALL', departmentIds: [], businessGroupIds: [], ownerIds: [] },
         editGrantExpiresAt: null,
@@ -53,7 +53,7 @@ it('opens dictionary management from DICTIONARY_MANAGE navigation', async () => 
   const fetch = vi.fn((path: string) => {
     if (path === '/api/v1/auth/me') {
       return Promise.resolve(new Response(JSON.stringify({
-        userId: '33333333-3333-3333-3333-333333333333', displayName: 'Dictionary manager', roles: [],
+        userId: '33333333-3333-3333-3333-333333333333', displayName: 'Dictionary manager', roles: ['PLATFORM_ADMIN'],
         permissions: ['DICTIONARY_MANAGE'],
         dataScope: { kind: 'ALL', departmentIds: [], businessGroupIds: [], ownerIds: [] },
         editGrantExpiresAt: null,
@@ -100,12 +100,12 @@ it('opens the incident list from INCIDENT_VIEW navigation', async () => {
   expect(wrapper.find('[data-testid="incident-list"]').exists()).toBe(true)
 })
 
-it('opens the reporting overview from any authorized source-domain navigation', async () => {
+it('opens the reporting overview when the independent overview permission is granted', async () => {
   const fetch = vi.fn((path: string) => {
     if (path === '/api/v1/auth/me') {
       return Promise.resolve(new Response(JSON.stringify({
         userId: '55555555-5555-5555-5555-555555555555', displayName: 'Reporting reader', roles: [],
-        permissions: ['CONTRACT_VIEW'],
+        permissions: ['CONTRACT_VIEW', 'OVERVIEW_VIEW'],
         dataScope: { kind: 'DEPARTMENT', departmentIds: ['11111111-1111-1111-1111-111111111111'], businessGroupIds: [], ownerIds: [] },
         editGrantExpiresAt: null,
       })))

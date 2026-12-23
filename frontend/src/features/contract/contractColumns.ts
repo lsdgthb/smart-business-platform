@@ -110,7 +110,7 @@ export function buildContractColumnDefs(actions?: ContractActions): ContractColu
         if (!data) return null
         const value = editFieldValue(data, input)
         if (input.kind === 'select') return input.choices?.[String(value)] ?? data.labels[key]
-        if (input.kind === 'department') return value ? '已关联部门' : ''
+        if (input.kind === 'department') return value ? data.labels[key] : ''
         return value
       },
     }

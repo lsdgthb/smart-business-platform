@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape } from './client';
 import { client } from './client.gen';
-import type { AllocatePaidExecutionLineData, AllocatePaidExecutionLineErrors, AllocatePaidExecutionLineResponses, BatchSaveBudgetDetailProjectsData, BatchSaveBudgetDetailProjectsErrors, BatchSaveBudgetDetailProjectsResponses, BatchSaveBudgetProjectsData, BatchSaveBudgetProjectsErrors, BatchSaveBudgetProjectsResponses, BatchSaveContractClauseLedgerData, BatchSaveContractClauseLedgerErrors, BatchSaveContractClauseLedgerResponses, BatchSaveContractSheetData, BatchSaveContractSheetErrors, BatchSaveContractSheetResponses, BusinessPlatformMcpData, BusinessPlatformMcpErrors, BusinessPlatformMcpResponses, CloseFiscalYearData, CloseFiscalYearErrors, CloseFiscalYearResponses, ConfirmImportJobData, ConfirmImportJobErrors, ConfirmImportJobResponses, CreateBusinessIncidentData, CreateBusinessIncidentErrors, CreateBusinessIncidentResponses, CreateDictionaryItemData, CreateDictionaryItemErrors, CreateDictionaryItemResponses, CreateFiscalYearData, CreateFiscalYearErrors, CreateFiscalYearResponses, DeactivateDictionaryItemData, DeactivateDictionaryItemErrors, DeactivateDictionaryItemResponses, DownloadImportJobErrorsData, DownloadImportJobErrorsErrors, DownloadImportJobErrorsResponses, DownloadImportTemplateData, DownloadImportTemplateErrors, DownloadImportTemplateResponses, ExportReadableBudgetWorkbookData, ExportReadableBudgetWorkbookErrors, ExportReadableBudgetWorkbookResponses, ExportReadableContractWorkbookData, ExportReadableContractWorkbookErrors, ExportReadableContractWorkbookResponses, ExportScopedBudgetWorkbookData, ExportScopedBudgetWorkbookErrors, ExportScopedBudgetWorkbookResponses, ExportScopedContractWorkbookData, ExportScopedContractWorkbookErrors, ExportScopedContractWorkbookResponses, GetBusinessIncidentData, GetBusinessIncidentErrors, GetBusinessIncidentResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetCurrentSessionData, GetCurrentSessionErrors, GetCurrentSessionResponses, GetImportJobData, GetImportJobErrors, GetImportJobResponses, GetPaymentAllocationSourceData, GetPaymentAllocationSourceErrors, GetPaymentAllocationSourceResponses, GetPaymentAllocationTargetData, GetPaymentAllocationTargetErrors, GetPaymentAllocationTargetResponses, GetReportingOverviewData, GetReportingOverviewErrors, GetReportingOverviewResponses, GrantEditAuthorizationData, GrantEditAuthorizationErrors, GrantEditAuthorizationResponses, ListBudgetContractLibraryOptionsData, ListBudgetContractLibraryOptionsErrors, ListBudgetContractLibraryOptionsResponses, ListBudgetContractOptionsData, ListBudgetContractOptionsErrors, ListBudgetContractOptionsResponses, ListContractSheetFilterValuesData, ListContractSheetFilterValuesErrors, ListContractSheetFilterValuesResponses, ListDictionaryCandidatesData, ListDictionaryCandidatesErrors, ListDictionaryCandidatesResponses, ListFiscalYearsData, ListFiscalYearsErrors, ListFiscalYearsResponses, ListIncidentBudgetProjectOptionsData, ListIncidentBudgetProjectOptionsErrors, ListIncidentBudgetProjectOptionsResponses, ListIncidentContractOptionsData, ListIncidentContractOptionsErrors, ListIncidentContractOptionsResponses, ListManagedDictionaryItemsData, ListManagedDictionaryItemsErrors, ListManagedDictionaryItemsResponses, ListPaymentAllocationSourcesData, ListPaymentAllocationSourcesErrors, ListPaymentAllocationSourcesResponses, ListPaymentAllocationTargetsData, ListPaymentAllocationTargetsErrors, ListPaymentAllocationTargetsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewImportJobData, PreviewImportJobErrors, PreviewImportJobResponses, QueryBudgetProjectsData, QueryBudgetProjectsErrors, QueryBudgetProjectsResponses, QueryBusinessIncidentsData, QueryBusinessIncidentsErrors, QueryBusinessIncidentsResponses, QueryContractLibraryData, QueryContractLibraryErrors, QueryContractLibraryResponses, QueryContractSheetData, QueryContractSheetErrors, QueryContractSheetResponses, QueryIncidentWarningsData, QueryIncidentWarningsErrors, QueryIncidentWarningsResponses, QueryRegisteredMetricData, QueryRegisteredMetricDetailsData, QueryRegisteredMetricDetailsErrors, QueryRegisteredMetricDetailsResponses, QueryRegisteredMetricErrors, QueryRegisteredMetricResponses, ReopenFiscalYearData, ReopenFiscalYearErrors, ReopenFiscalYearResponses, ResolveHistoricalDictionaryItemData, ResolveHistoricalDictionaryItemErrors, ResolveHistoricalDictionaryItemResponses, UpdateBusinessIncidentData, UpdateBusinessIncidentErrors, UpdateBusinessIncidentResponses, UpdateDictionaryItemLabelData, UpdateDictionaryItemLabelErrors, UpdateDictionaryItemLabelResponses, UploadImportJobData, UploadImportJobErrors, UploadImportJobResponses, ValidateImportJobData, ValidateImportJobErrors, ValidateImportJobResponses } from './types.gen';
+import type { AllocatePaidExecutionLineData, AllocatePaidExecutionLineErrors, AllocatePaidExecutionLineResponses, BatchSaveBudgetDetailProjectsData, BatchSaveBudgetDetailProjectsErrors, BatchSaveBudgetDetailProjectsResponses, BatchSaveBudgetProjectsData, BatchSaveBudgetProjectsErrors, BatchSaveBudgetProjectsResponses, BatchSaveContractClauseLedgerData, BatchSaveContractClauseLedgerErrors, BatchSaveContractClauseLedgerResponses, BatchSaveContractSheetData, BatchSaveContractSheetErrors, BatchSaveContractSheetResponses, BusinessPlatformMcpData, BusinessPlatformMcpErrors, BusinessPlatformMcpResponses, CloseFiscalYearData, CloseFiscalYearErrors, CloseFiscalYearResponses, ConfirmImportJobData, ConfirmImportJobErrors, ConfirmImportJobResponses, CreateBusinessIncidentData, CreateBusinessIncidentErrors, CreateBusinessIncidentResponses, CreateDictionaryItemData, CreateDictionaryItemErrors, CreateDictionaryItemResponses, CreateFiscalYearData, CreateFiscalYearErrors, CreateFiscalYearResponses, CreateManagedUserData, CreateManagedUserErrors, CreateManagedUserResponses, DeactivateDictionaryItemData, DeactivateDictionaryItemErrors, DeactivateDictionaryItemResponses, DeleteManagedUserData, DeleteManagedUserErrors, DeleteManagedUserResponses, DownloadImportJobErrorsData, DownloadImportJobErrorsErrors, DownloadImportJobErrorsResponses, DownloadImportTemplateData, DownloadImportTemplateErrors, DownloadImportTemplateResponses, ExportReadableBudgetWorkbookData, ExportReadableBudgetWorkbookErrors, ExportReadableBudgetWorkbookResponses, ExportReadableContractWorkbookData, ExportReadableContractWorkbookErrors, ExportReadableContractWorkbookResponses, ExportScopedBudgetWorkbookData, ExportScopedBudgetWorkbookErrors, ExportScopedBudgetWorkbookResponses, ExportScopedContractWorkbookData, ExportScopedContractWorkbookErrors, ExportScopedContractWorkbookResponses, GetBusinessIncidentData, GetBusinessIncidentErrors, GetBusinessIncidentResponses, GetCsrfTokenData, GetCsrfTokenErrors, GetCsrfTokenResponses, GetCurrentSessionData, GetCurrentSessionErrors, GetCurrentSessionResponses, GetImportJobData, GetImportJobErrors, GetImportJobResponses, GetPaymentAllocationSourceData, GetPaymentAllocationSourceErrors, GetPaymentAllocationSourceResponses, GetPaymentAllocationTargetData, GetPaymentAllocationTargetErrors, GetPaymentAllocationTargetResponses, GetReportingOverviewData, GetReportingOverviewErrors, GetReportingOverviewResponses, GrantEditAuthorizationData, GrantEditAuthorizationErrors, GrantEditAuthorizationResponses, ListBudgetContractLibraryOptionsData, ListBudgetContractLibraryOptionsErrors, ListBudgetContractLibraryOptionsResponses, ListBudgetContractOptionsData, ListBudgetContractOptionsErrors, ListBudgetContractOptionsResponses, ListContractDepartmentOptionsData, ListContractDepartmentOptionsErrors, ListContractDepartmentOptionsResponses, ListContractSheetFilterValuesData, ListContractSheetFilterValuesErrors, ListContractSheetFilterValuesResponses, ListDictionaryCandidatesData, ListDictionaryCandidatesErrors, ListDictionaryCandidatesResponses, ListFiscalYearsData, ListFiscalYearsErrors, ListFiscalYearsResponses, ListIncidentBudgetProjectOptionsData, ListIncidentBudgetProjectOptionsErrors, ListIncidentBudgetProjectOptionsResponses, ListIncidentContractOptionsData, ListIncidentContractOptionsErrors, ListIncidentContractOptionsResponses, ListManagedDictionaryItemsData, ListManagedDictionaryItemsErrors, ListManagedDictionaryItemsResponses, ListManagedUsersData, ListManagedUsersErrors, ListManagedUsersResponses, ListPaymentAllocationSourcesData, ListPaymentAllocationSourcesErrors, ListPaymentAllocationSourcesResponses, ListPaymentAllocationTargetsData, ListPaymentAllocationTargetsErrors, ListPaymentAllocationTargetsResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewImportJobData, PreviewImportJobErrors, PreviewImportJobResponses, QueryBudgetProjectsData, QueryBudgetProjectsErrors, QueryBudgetProjectsResponses, QueryBusinessIncidentsData, QueryBusinessIncidentsErrors, QueryBusinessIncidentsResponses, QueryContractLibraryData, QueryContractLibraryErrors, QueryContractLibraryResponses, QueryContractSheetData, QueryContractSheetErrors, QueryContractSheetResponses, QueryIncidentWarningsData, QueryIncidentWarningsErrors, QueryIncidentWarningsResponses, QueryRegisteredMetricData, QueryRegisteredMetricDetailsData, QueryRegisteredMetricDetailsErrors, QueryRegisteredMetricDetailsResponses, QueryRegisteredMetricErrors, QueryRegisteredMetricResponses, ReopenFiscalYearData, ReopenFiscalYearErrors, ReopenFiscalYearResponses, ResetManagedUserPasswordData, ResetManagedUserPasswordErrors, ResetManagedUserPasswordResponses, ResolveHistoricalDictionaryItemData, ResolveHistoricalDictionaryItemErrors, ResolveHistoricalDictionaryItemResponses, UpdateBusinessIncidentData, UpdateBusinessIncidentErrors, UpdateBusinessIncidentResponses, UpdateDictionaryItemLabelData, UpdateDictionaryItemLabelErrors, UpdateDictionaryItemLabelResponses, UpdateManagedUserData, UpdateManagedUserErrors, UpdateManagedUserResponses, UploadImportJobData, UploadImportJobErrors, UploadImportJobResponses, ValidateImportJobData, ValidateImportJobErrors, ValidateImportJobResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -98,6 +98,119 @@ export const grantEditAuthorization = <ThrowOnError extends boolean = false>(opt
         { name: 'X-XSRF-TOKEN', type: 'apiKey' }
     ],
     url: '/api/v1/auth/edit-grant',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 分页查询活动用户
+ *
+ * 仅 PLATFORM_ADMIN 且拥有 IAM_ADMIN 的会话可以访问；管理员账号包含在结果中但不可管理。
+ */
+export const listManagedUsers = <ThrowOnError extends boolean = false>(options?: Options<ListManagedUsersData, ThrowOnError>): RequestResult<ListManagedUsersResponses, ListManagedUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListManagedUsersResponses, ListManagedUsersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/admin/users',
+    ...options
+});
+
+/**
+ * 新增普通用户
+ *
+ * 仅 PLATFORM_ADMIN、IAM_ADMIN、ALL 数据范围且持有有效编辑授权的管理员可调用；服务端固定授予 PLATFORM_USER 与 ALL 数据范围。
+ */
+export const createManagedUser = <ThrowOnError extends boolean = false>(options: Options<CreateManagedUserData, ThrowOnError>): RequestResult<CreateManagedUserResponses, CreateManagedUserErrors, ThrowOnError> => (options.client ?? client).post<CreateManagedUserResponses, CreateManagedUserErrors, ThrowOnError>({
+    security: [
+        {
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        },
+        {
+            in: 'cookie',
+            name: 'XSRF-TOKEN',
+            type: 'apiKey'
+        },
+        { name: 'X-XSRF-TOKEN', type: 'apiKey' }
+    ],
+    url: '/api/v1/admin/users',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 逻辑删除普通用户并撤销其会话
+ */
+export const deleteManagedUser = <ThrowOnError extends boolean = false>(options: Options<DeleteManagedUserData, ThrowOnError>): RequestResult<DeleteManagedUserResponses, DeleteManagedUserErrors, ThrowOnError> => (options.client ?? client).delete<DeleteManagedUserResponses, DeleteManagedUserErrors, ThrowOnError>({
+    security: [
+        {
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        },
+        {
+            in: 'cookie',
+            name: 'XSRF-TOKEN',
+            type: 'apiKey'
+        },
+        { name: 'X-XSRF-TOKEN', type: 'apiKey' }
+    ],
+    url: '/api/v1/admin/users/{userId}',
+    ...options
+});
+
+/**
+ * 修改普通用户姓名和报表权限
+ */
+export const updateManagedUser = <ThrowOnError extends boolean = false>(options: Options<UpdateManagedUserData, ThrowOnError>): RequestResult<UpdateManagedUserResponses, UpdateManagedUserErrors, ThrowOnError> => (options.client ?? client).patch<UpdateManagedUserResponses, UpdateManagedUserErrors, ThrowOnError>({
+    security: [
+        {
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        },
+        {
+            in: 'cookie',
+            name: 'XSRF-TOKEN',
+            type: 'apiKey'
+        },
+        { name: 'X-XSRF-TOKEN', type: 'apiKey' }
+    ],
+    url: '/api/v1/admin/users/{userId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 重置普通用户密码并撤销其全部会话
+ */
+export const resetManagedUserPassword = <ThrowOnError extends boolean = false>(options: Options<ResetManagedUserPasswordData, ThrowOnError>): RequestResult<ResetManagedUserPasswordResponses, ResetManagedUserPasswordErrors, ThrowOnError> => (options.client ?? client).post<ResetManagedUserPasswordResponses, ResetManagedUserPasswordErrors, ThrowOnError>({
+    security: [
+        {
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        },
+        {
+            in: 'cookie',
+            name: 'XSRF-TOKEN',
+            type: 'apiKey'
+        },
+        { name: 'X-XSRF-TOKEN', type: 'apiKey' }
+    ],
+    url: '/api/v1/admin/users/{userId}/reset-password',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -354,6 +467,21 @@ export const listBudgetContractLibraryOptions = <ThrowOnError extends boolean = 
             type: 'apiKey'
         }],
     url: '/api/v1/contracts/options',
+    ...options
+});
+
+/**
+ * 读取合同请购部门和费用归口部门的固定候选。
+ *
+ * 需要 CONTRACT_VIEW。两列共享同一组已启用候选，返回稳定标识和中文名称。
+ */
+export const listContractDepartmentOptions = <ThrowOnError extends boolean = false>(options?: Options<ListContractDepartmentOptionsData, ThrowOnError>): RequestResult<ListContractDepartmentOptionsResponses, ListContractDepartmentOptionsErrors, ThrowOnError> => (options?.client ?? client).get<ListContractDepartmentOptionsResponses, ListContractDepartmentOptionsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/contracts/department-options',
     ...options
 });
 
@@ -864,7 +992,7 @@ export const queryRegisteredMetricDetails = <ThrowOnError extends boolean = fals
 /**
  * 将版本化 XLSX 上传到暂存区，绝不直接写入业务表。
  *
- * 解析器只根据工作簿信封中的模块、版本、单位和精确列名选择；请求参数不决定 V2/V3 解释方式。预算 V2 继续按月份和万元处理，预算 V3 按无月份明细和元处理。
+ * 支持两种布局——带信封首格的英文字段名工作簿按自身版本（V2/V3）解析；其余按当前中文表头模板（V4）解析，字典列填页面显示的中文标签，同组空白单元格沿用上一行，公式单元格只取缓存值且计算列一律由服务端重算。预算 V2 继续按月份和万元处理，预算 V3 按无月份明细和元处理。
  */
 export const uploadImportJob = <ThrowOnError extends boolean = false>(options: Options<UploadImportJobData, ThrowOnError>): RequestResult<UploadImportJobResponses, UploadImportJobErrors, ThrowOnError> => (options.client ?? client).post<UploadImportJobResponses, UploadImportJobErrors, ThrowOnError>({
     ...formDataBodySerializer,
@@ -973,9 +1101,9 @@ export const downloadImportJobErrors = <ThrowOnError extends boolean = false>(op
 });
 
 /**
- * 下载含模块、版本、单位和精确列名信封的 XLSX 模板。
+ * 下载导入模板；默认返回与页面同表头的中文录入模板。
  *
- * 预算和合同均默认 V3；version=2 显式下载历史 V2。预算 V2 为月份/万元模型，合同 V2 仅含根记录。
+ * 省略 version 时返回中文表头模板（表头、下拉选项与计算列公式与页面一致，可直接填写后导回，按 V4 解析）。 显式 version=2|3 仍返回带模块/版本/单位/列名信封的英文字段名工作簿，历史文件继续可导入。 year 仅用于为中文模板填充该年度的字典下拉选项，缺省取当前年份。
  */
 export const downloadImportTemplate = <ThrowOnError extends boolean = false>(options: Options<DownloadImportTemplateData, ThrowOnError>): RequestResult<DownloadImportTemplateResponses, DownloadImportTemplateErrors, ThrowOnError> => (options.client ?? client).get<DownloadImportTemplateResponses, DownloadImportTemplateErrors, ThrowOnError>({
     security: [{

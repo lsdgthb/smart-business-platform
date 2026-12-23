@@ -37,7 +37,7 @@ const title = computed(() => props.field?.label ?? '新增合同')
 const department = computed(() => props.field?.kind === 'department')
 const isLongText = computed(() => props.field?.kind === 'multiline')
 const list = computed(() => props.field?.choices ?? props.choices ?? {})
-const blocked = computed(() => !props.editable || department.value || props.optionsLoading || !!props.optionsError)
+const blocked = computed(() => !props.editable || props.optionsLoading || !!props.optionsError)
 watch([number, name, firstClause, value], () => emit('dirty', !!number.value || !!name.value || !!firstClause.value || value.value !== initial))
 
 onMounted(() => card.value?.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button')?.focus())
@@ -100,7 +100,7 @@ function submit(): void {
 </script>
 
 <template>
-  <section class="contract-dialog" role="dialog" aria-modal="true" aria-labelledby="contract-edit-title"
+  <section data-testid="contract-edit-dialog" class="contract-dialog" role="dialog" aria-modal="true" aria-labelledby="contract-edit-title"
     @keydown.esc.stop.prevent="$emit('close')" @keydown.tab="keepFocus">
     <form ref="card" class="contract-dialog-card" @submit.prevent="submit">
       <h2 id="contract-edit-title">{{ title }}</h2>
@@ -119,8 +119,14 @@ function submit(): void {
         <label>首条支付条款<textarea v-model="firstClause" :disabled="blocked" rows="3" /></label>
       </template>
       <template v-else-if="department">
-        <p role="status">暂无可选部门。接入公司组织主数据后，可按部门名称搜索和选择。</p>
-        <p v-if="value">该记录已有部门关联。</p>
+        <label>
+          <span class="visually-hidden">{{ title }}</span>
+          <select v-model="value" :disabled="blocked">
+            <option value="">请选择</option>
+            <option v-if="value && !list[value]" :value="value">保留历史部门关联</option>
+            <option v-for="(label, id) in list" :key="id" :value="id">{{ label }}</option>
+          </select>
+        </label>
       </template>
       <p v-else-if="isLongText && !editable" class="contract-full-text">{{ value || '暂无内容。' }}</p>
       <label v-else-if="field.kind === 'select'">
@@ -141,11 +147,11 @@ function submit(): void {
       </label>
       <p v-if="optionsLoading" role="status">正在读取选项。</p>
       <p v-if="optionsError || error" role="alert">{{ optionsError || error }}</p>
-      <p v-if="renew && !department" role="status">编辑授权已到期，当前输入已保留。</p>
+      <p v-if="renew" role="status">编辑授权已到期，当前输入已保留。</p>
       <div class="contract-dialog-actions">
-        <button type="button" class="platform-button" @click="$emit('close')">{{ department || (!editable && !renew) ? '关闭' : '取消' }}</button>
-        <button v-if="renew && !department" type="button" class="platform-button primary" @click="$emit('requestEdit')">续期编辑</button>
-        <button v-if="!department && (editable || renew)" type="submit" class="platform-button primary" :disabled="blocked">{{ field ? '确定' : '添加到整表' }}</button>
+        <button type="button" class="platform-button" @click="$emit('close')">{{ !editable && !renew ? '关闭' : '取消' }}</button>
+        <button v-if="renew" type="button" class="platform-button primary" @click="$emit('requestEdit')">续期编辑</button>
+        <button v-if="editable || renew" type="submit" class="platform-button primary" :disabled="blocked">{{ field ? '确定' : '添加到整表' }}</button>
       </div>
     </form>
   </section>

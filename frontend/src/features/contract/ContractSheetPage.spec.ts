@@ -22,6 +22,13 @@ const contract = {
   referenceCounts: { budgetProjects: 0, paymentAllocations: 0, incidents: 0 },
 }
 
+const firstDepartmentId = 'd1800000-0000-4000-8000-000000000001'
+const lastDepartmentId = 'd1800000-0000-4000-8000-000000000050'
+const departmentOptions = [
+  { id: firstDepartmentId, label: '国开行' },
+  { id: lastDepartmentId, label: '集团公司' },
+]
+
 function response(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
@@ -61,12 +68,13 @@ const gridStub = {
 // 采购分类、十四五、非现场监管报表六列已下线。
 const contractDictionaryRequestCount = 4
 
-function initialResponses(items: unknown[] = [contract], historyResponses: Response[] = []) {
+function initialResponses(items: unknown[] = [contract], historyResponses: Response[] = [], departments?: unknown[]) {
   return [
     response([{ year: 2026, status: 'OPEN', version: '0' }]),
     response({ token: 'csrf-value', headerName: 'X-XSRF-TOKEN' }),
     response({ items, page: { limit: 100, hasNext: false, nextCursor: null } }),
     ...historyResponses,
+    response(departments ?? []),
     ...Array.from({ length: contractDictionaryRequestCount }, () => response([])),
   ]
 }
@@ -93,6 +101,36 @@ beforeEach(() => {
 })
 
 describe('ContractSheetPage', () => {
+  it('请购部门和费用归口部门从同一固定候选集选择并保存稳定标识', async () => {
+    const fetch = vi.fn()
+    for (const item of initialResponses([contract], [], departmentOptions)) fetch.mockResolvedValueOnce(item)
+    vi.stubGlobal('fetch', fetch)
+    authorize()
+    const wrapper = mount(ContractSheetPage, { global: { plugins: [pinia], stubs: { AgGridVue: gridStub } } })
+    await flushPromises()
+
+    const sheet = wrapper.findComponent(BusinessSheet)
+    await sheet.vm.$emit('activateCell', sheet.props('rows')[0], 'requestDepartment')
+    await flushPromises()
+    let dialog = wrapper.get('[data-testid="contract-edit-dialog"]')
+    expect(dialog.text()).toContain('国开行')
+    expect(dialog.text()).toContain('集团公司')
+    await dialog.get('select').setValue(firstDepartmentId)
+    await dialog.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    await sheet.vm.$emit('activateCell', sheet.props('rows')[0], 'costDepartment')
+    await flushPromises()
+    dialog = wrapper.get('[data-testid="contract-edit-dialog"]')
+    await dialog.get('select').setValue(lastDepartmentId)
+    await dialog.get('form').trigger('submit.prevent')
+    await flushPromises()
+
+    expect((sheet.props('rows')[0] as typeof contract & { details: Record<string, string> }).details).toEqual(
+      expect.objectContaining({ requestDepartmentId: firstDepartmentId, costDepartmentId: lastDepartmentId }),
+    )
+  })
+
   it('合同编辑人员在只读状态仍看见四个操作入口，点击后提示并发起编辑授权', async () => {
     const fetch = vi.fn()
     for (const item of initialResponses()) fetch.mockResolvedValueOnce(item)
@@ -386,6 +424,7 @@ describe('ContractSheetPage', () => {
       if (path.endsWith('/fiscal-years')) return response([{ year: 2026, status: 'OPEN' }, { year: 2027, status: 'OPEN' }])
       if (path.endsWith('/auth/csrf')) return response({ token: 'csrf', headerName: 'X-XSRF-TOKEN' })
       if (path.endsWith('/contracts/sheet/query')) return response({ items: [contract, nextYear], page })
+      if (path.endsWith('/contracts/department-options')) return response([])
       if (path.endsWith('/2026/sheet/clause-batch-save')) return response({ code: 'FISCAL_YEAR_NOT_WRITABLE' }, 409)
       return response({ items: [{ ...nextYear, counterparty: '2027 新厂商', version: '8' }] })
     })

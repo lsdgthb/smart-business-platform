@@ -9,29 +9,37 @@ afterEach(() => {
 })
 
 describe('application navigation', () => {
-  it('lands incident-only editors on incident entry and incident readers on the overview', () => {
+  it('lands incident-only editors on incidents and requires independent overview access for readers', () => {
     expect(landingRoute(['INCIDENT_VIEW', 'INCIDENT_EDIT'])).toBe('incidents')
-    expect(landingRoute(['INCIDENT_VIEW'])).toBe('overview')
+    expect(landingRoute(['INCIDENT_VIEW'])).toBe('home')
+    expect(landingRoute(['INCIDENT_VIEW', 'OVERVIEW_VIEW'])).toBe('overview')
   })
 
   it('hides write and dictionary destinations from a view-only leader', () => {
-    const navigation = visibleNavigation(['BUDGET_VIEW', 'CONTRACT_VIEW', 'INCIDENT_VIEW'])
+    const navigation = visibleNavigation(['BUDGET_VIEW', 'CONTRACT_VIEW', 'INCIDENT_VIEW', 'OVERVIEW_VIEW'])
 
     expect(navigation.primary.map((item) => item.id)).toEqual(['overview', 'budget', 'contract', 'incidents'])
     expect(navigation.management.map((item) => item.id)).toEqual([])
   })
 
   it('keeps management destinations limited to their matching permissions', () => {
-    const navigation = visibleNavigation(['YEAR_MANAGE', 'CONTRACT_EDIT'])
+    const navigation = visibleNavigation(['YEAR_MANAGE', 'CONTRACT_EDIT'], ['PLATFORM_ADMIN'])
 
-    expect(navigation.management.map((item) => item.id)).toEqual(['years', 'imports'])
+    expect(navigation.management.map((item) => item.id)).toEqual(['years'])
     expect(navigation.management.map((item) => item.id)).not.toContain('dictionaries')
   })
 
   it('exposes historical payment allocation management only to platform administrators', () => {
-    expect(visibleNavigation(['IAM_ADMIN']).management.map((item) => item.id)).toContain('paymentAllocations')
+    expect(visibleNavigation(['IAM_ADMIN'], ['PLATFORM_ADMIN']).management.map((item) => item.id))
+      .toContain('paymentAllocations')
     expect(visibleNavigation(['BUDGET_VIEW', 'BUDGET_EDIT', 'CONTRACT_VIEW']).management.map((item) => item.id))
       .not.toContain('paymentAllocations')
+  })
+
+  it('hides every management destination from an ordinary user even when a legacy permission remains', () => {
+    const navigation = visibleNavigation(['YEAR_MANAGE', 'DICTIONARY_MANAGE', 'IAM_ADMIN'], ['PLATFORM_USER'])
+
+    expect(navigation.management).toEqual([])
   })
 
   it('cancels in-app navigation when the user declines to discard an unsaved draft', () => {

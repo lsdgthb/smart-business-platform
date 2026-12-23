@@ -165,6 +165,7 @@ export function compareContractClauses(local: ContractSheetItem, server: Contrac
 
 export function buildContractGridRows(
   contracts: readonly ContractSheetItem[], openYears: ReadonlySet<number>, dictionaryLabels: Record<string, string>,
+  departmentLabels: Record<string, string> = {},
 ): ContractGridRow[] {
   const ordered = contracts.filter((contract) => contract.active).sort((a, b) => {
     if (!a.version || !b.version) return Number(!!a.version) - Number(!!b.version)
@@ -178,6 +179,12 @@ export function buildContractGridRows(
       const code = contract[field]
       return [field, code ? dictionaryLabels[`${field}:${code}`] ?? '待核对' : '']
     }))
+    const requestDepartmentId = contract.details?.requestDepartmentId
+    const costDepartmentId = contract.details?.costDepartmentId
+    labels.requestDepartment = requestDepartmentId
+      ? departmentLabels[requestDepartmentId] ?? '历史部门关联' : ''
+    labels.costDepartment = costDepartmentId
+      ? departmentLabels[costDepartmentId] ?? '历史部门关联' : ''
     return (lines.length ? lines : [null]).map((line) => ({
       ...contract,
       id: line ? `${contract.id}:${line.id}` : contract.id,

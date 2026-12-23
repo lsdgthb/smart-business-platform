@@ -258,6 +258,48 @@ export type SessionInfo = {
     };
 };
 
+export type ReportPermission = 'BUDGET_VIEW' | 'BUDGET_EDIT' | 'CONTRACT_VIEW' | 'CONTRACT_EDIT' | 'INCIDENT_VIEW' | 'INCIDENT_EDIT' | 'OVERVIEW_VIEW';
+
+export type ManagedUser = {
+    id: string;
+    username: string;
+    displayName: string;
+    role: '管理员' | '普通用户';
+    permissions: Array<ReportPermission>;
+    manageable: boolean;
+    version: Version;
+};
+
+export type ManagedUserPage = {
+    items: Array<ManagedUser>;
+    page: number;
+    pageSize: number;
+    total: number;
+    hasNext: boolean;
+};
+
+export type CreateManagedUserRequest = {
+    username: string;
+    displayName: string;
+    permissions: Array<ReportPermission>;
+};
+
+export type UpdateManagedUserRequest = {
+    displayName: string;
+    permissions: Array<ReportPermission>;
+    version: Version;
+};
+
+export type ResetManagedUserPasswordRequest = {
+    version: Version;
+};
+
+export type DeletedManagedUser = {
+    id: string;
+    username: string;
+    version: Version;
+};
+
 /**
  * 四位业务年度。
  */
@@ -392,8 +434,8 @@ export type ContractClauseUpsert = {
     sortOrder?: number;
     active?: boolean;
     taxIncludedAmountCents?: NonnegativeMoneyAmount | null;
-    taxExcludedAmountCents?: NonnegativeMoneyAmount | null;
     inputTaxAmountCents?: NonnegativeMoneyAmount | null;
+    taxExcludedAmountCents?: NonnegativeMoneyAmount | null;
     clause: ContractClauseTerms;
 };
 
@@ -616,6 +658,11 @@ export type ContractOption = {
     version: Version;
 };
 
+export type ContractDepartmentOption = {
+    id: string;
+    label: string;
+};
+
 export type BudgetProjectQueryRequest = {
     /**
      * 服务端签名、绑定年度、用户和 DataScope 的不透明续页游标；仅可使用上一页返回的值。
@@ -657,8 +704,6 @@ export type BudgetDetailProjectUpsertRequest = {
     secondaryCategoryCode?: NullableDictionaryCode;
     itCategoryCode?: NullableDictionaryCode;
     stockStatusCode?: NullableDictionaryCode;
-    projectStartDate?: string | null;
-    expectedAcceptanceDate?: string | null;
     previousYearExecutedCents?: NonnegativeMoneyAmount | null;
     projectAmountCents?: NonnegativeMoneyAmount | null;
     approvalAmountCents?: NonnegativeMoneyAmount | null;
@@ -1261,9 +1306,200 @@ export type ReportingOverview = {
     metrics: Array<MetricQueryResponse>;
 };
 
+/**
+ * RFC 9457 Problem Details 与平台稳定错误扩展字段。
+ */
+export type ApiProblemWritable = {
+    /**
+     * 问题类型的稳定 URI。
+     */
+    type: string;
+    /**
+     * HTTP 状态的简短摘要。
+     */
+    title: string;
+    /**
+     * HTTP 状态码。
+     */
+    status: number;
+    /**
+     * 面向调用者的安全详情，不包含 SQL、堆栈或内部实现信息。
+     */
+    detail: string;
+    /**
+     * 可选的问题实例 URI。
+     */
+    instance?: string;
+    /**
+     * 稳定、可供客户端分支处理的平台错误码。
+     */
+    code: string;
+    requestId: RequestId;
+    /**
+     * Bean Validation 失败时按字段提供的安全错误信息。
+     */
+    fieldErrors?: Array<FieldError>;
+    /**
+     * 版本冲突等可安全披露的字段冲突摘要。
+     */
+    conflicts?: Array<Conflict>;
+    /**
+     * FISCAL_YEAR_CLOSE_BLOCKED 时由模块关闭检查器返回的安全阻断问题。
+     */
+    closingIssues?: Array<FiscalYearClosingIssue>;
+    /**
+     * 仅合同批量保存发生 OPTIMISTIC_LOCK_CONFLICT 时提供的、经授权后从服务端读取的当前真实聚合快照。
+     */
+    currentSnapshot?: ContractSheetItemWritable | null;
+    /**
+     * 仅停用已被引用合同而返回 CONTRACT_REFERENCED 时提供的安全影响摘要。
+     */
+    impactSummary?: ContractReferenceCounts | null;
+};
+
+export type RateLimitedProblemWritable = ApiProblemWritable & {
+    /**
+     * 限流响应的固定机器可读错误码。
+     */
+    code: 'RATE_LIMITED';
+};
+
 export type LoginRequestWritable = {
     username: string;
     password: string;
+};
+
+export type CreateManagedUserRequestWritable = {
+    username: string;
+    displayName: string;
+    password: string;
+    confirmPassword: string;
+    permissions: Array<ReportPermission>;
+};
+
+export type ResetManagedUserPasswordRequestWritable = {
+    password: string;
+    confirmPassword: string;
+    version: Version;
+};
+
+export type ContractClauseLedgerBatchSaveRequestWritable = {
+    items: Array<ContractClauseLedgerUpsertWritable>;
+};
+
+export type ContractClauseLedgerUpsertWritable = {
+    id?: string | null;
+    version?: Version | null;
+    contractNumber: string;
+    name: string;
+    active?: boolean;
+    counterparty?: string | null;
+    signedDate?: string | null;
+    effectiveStartDate?: string | null;
+    expirationDate?: string | null;
+    totalAmountCents?: NonnegativeMoneyAmount | null;
+    archiveStatusCode?: NullableDictionaryCodeWritable;
+    contractStatusCode?: NullableDictionaryCodeWritable;
+    autoRenewCode?: NullableDictionaryCodeWritable;
+    exposureCode?: NullableDictionaryCodeWritable;
+    itDomainCategory?: string | null;
+    techInvestmentType?: string | null;
+    departmentId?: string | null;
+    businessGroupId?: string | null;
+    ownerId?: string | null;
+    /**
+     * 提交对象时替换扩展主字段。省略或为 null 时保留这组字段。
+     */
+    details?: ContractMainDetails | null;
+    executionLines: Array<ContractClauseUpsertWritable>;
+};
+
+export type ContractClauseUpsertWritable = {
+    id?: string | null;
+    version?: Version | null;
+    sortOrder?: number;
+    active?: boolean;
+    taxIncludedAmountCents?: NonnegativeMoneyAmount | null;
+    inputTaxAmountCents?: NonnegativeMoneyAmount | null;
+    taxExcludedAmountCents?: NonnegativeMoneyAmount | null;
+    clause: ContractClauseTermsWritable;
+};
+
+export type ContractClauseTermsWritable = {
+    text?: string | null;
+    payableAmountCents?: NonnegativeMoneyAmount | null;
+    accrualStatus?: 'ACCRUED' | 'PAID' | null;
+    accrualDate?: string | null;
+    accrualAmountCents?: NonnegativeMoneyAmount | null;
+    accrualTaxAmountCents?: NonnegativeMoneyAmount | null;
+    paymentStatus?: 'PAID' | 'ACCRUED' | 'NOT_REQUIRED' | null;
+    paymentDate?: string | null;
+};
+
+export type ContractSheetResponseWritable = {
+    items: Array<ContractSheetItemWritable>;
+    page: ContractSheetPageInfo;
+};
+
+export type ContractSheetBatchSaveResponseWritable = {
+    items: Array<ContractSheetItemWritable>;
+};
+
+export type ContractSheetItemWritable = {
+    id: string;
+    year: FiscalYearNumber;
+    contractNumber: string;
+    name: string;
+    active: boolean;
+    version: Version;
+    /**
+     * 持久合同组序号。迁移前写入的历史幂等回放可能为空。
+     */
+    groupSerial?: string | null;
+    details?: ContractMainDetails | null;
+    legacyFinancialReview?: ContractLegacyFinancialReview | null;
+    counterparty?: string | null;
+    signedDate?: string | null;
+    effectiveStartDate?: string | null;
+    expirationDate?: string | null;
+    totalAmountCents?: NonnegativeMoneyAmount | null;
+    payableAmountCents?: NonnegativeMoneyAmount | null;
+    archiveStatusCode?: NullableDictionaryCodeWritable;
+    contractStatusCode?: NullableDictionaryCodeWritable;
+    autoRenewCode?: NullableDictionaryCodeWritable;
+    exposureCode?: NullableDictionaryCodeWritable;
+    accrualStatusCode?: NullableDictionaryCodeWritable;
+    lastYearAccrualCents?: NonnegativeMoneyAmount | null;
+    currentYearAccrualCents?: NonnegativeMoneyAmount | null;
+    currentYearBudgetCents?: NonnegativeMoneyAmount | null;
+    writeOffAmountCents?: NonnegativeMoneyAmount | null;
+    itDomainCategory?: string | null;
+    techInvestmentType?: string | null;
+    departmentId?: string | null;
+    businessGroupId?: string | null;
+    ownerId?: string | null;
+    executionLines: Array<ContractExecutionLineWritable>;
+    referenceCounts: ContractReferenceCounts;
+};
+
+export type ContractExecutionLineWritable = {
+    id: string;
+    version: Version;
+    sortOrder: number;
+    active: boolean;
+    paymentStageCode?: NullableDictionaryCodeWritable;
+    paymentStatus: 'PAID' | 'UNPAID';
+    expectedPaymentDate?: string | null;
+    actualPaymentDate?: string | null;
+    paymentAmountCents?: NonnegativeMoneyAmount | null;
+    taxIncludedAmountCents?: NonnegativeMoneyAmount | null;
+    taxExcludedAmountCents?: NonnegativeMoneyAmount | null;
+    inputTaxAmountCents?: NonnegativeMoneyAmount | null;
+    clause?: ContractClauseTermsWritable | null;
+    /**
+     * 两个税基金额齐备时由服务端精确复算，允许负差额。
+     */
+    calculatedInputTaxAmountCents?: string | null;
 };
 
 export type NullableDictionaryCodeWritable = DictionaryCode | null;
@@ -1290,6 +1526,8 @@ export type BudgetProjectWritable = {
     year: FiscalYearNumber;
     modelVersion: BudgetModelVersion;
     projectName: string;
+    projectContent?: string | null;
+    techInvestmentType?: string | null;
     primaryCategoryCode: DictionaryCode;
     secondaryCategoryCode?: NullableDictionaryCodeWritable;
     itCategoryCode?: NullableDictionaryCodeWritable;
@@ -1351,6 +1589,7 @@ export type BudgetContractDetailWritable = {
     paymentStatusCode: 'PAID' | 'ACCRUED';
     paymentDate?: string | null;
     paymentAmountCents?: NonnegativeMoneyAmount | null;
+    taxAmountCents?: NonnegativeMoneyAmount | null;
     writeOffAmountCents?: NonnegativeMoneyAmount | null;
     writeOffDate?: string | null;
     executionRemarks?: string | null;
@@ -1549,6 +1788,239 @@ export type GrantEditAuthorizationResponses = {
 };
 
 export type GrantEditAuthorizationResponse = GrantEditAuthorizationResponses[keyof GrantEditAuthorizationResponses];
+
+export type ListManagedUsersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        keyword?: string;
+        page?: number;
+        pageSize?: number;
+    };
+    url: '/api/v1/admin/users';
+};
+
+export type ListManagedUsersErrors = {
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type ListManagedUsersError = ListManagedUsersErrors[keyof ListManagedUsersErrors];
+
+export type ListManagedUsersResponses = {
+    /**
+     * 用户分页结果。
+     */
+    200: ManagedUserPage;
+};
+
+export type ListManagedUsersResponse = ListManagedUsersResponses[keyof ListManagedUsersResponses];
+
+export type CreateManagedUserData = {
+    body: CreateManagedUserRequestWritable;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/users';
+};
+
+export type CreateManagedUserErrors = {
+    /**
+     * 缺少必填请求头，响应 code 为 MISSING_REQUIRED_HEADER。
+     */
+    400: ApiProblem;
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    409: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type CreateManagedUserError = CreateManagedUserErrors[keyof CreateManagedUserErrors];
+
+export type CreateManagedUserResponses = {
+    /**
+     * 新建用户，不含密码或密码哈希。
+     */
+    201: ManagedUser;
+};
+
+export type CreateManagedUserResponse = CreateManagedUserResponses[keyof CreateManagedUserResponses];
+
+export type DeleteManagedUserData = {
+    body?: never;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path: {
+        userId: string;
+    };
+    query: {
+        version: Version;
+    };
+    url: '/api/v1/admin/users/{userId}';
+};
+
+export type DeleteManagedUserErrors = {
+    /**
+     * 缺少必填请求头，响应 code 为 MISSING_REQUIRED_HEADER。
+     */
+    400: ApiProblem;
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    404: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    409: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type DeleteManagedUserError = DeleteManagedUserErrors[keyof DeleteManagedUserErrors];
+
+export type DeleteManagedUserResponses = {
+    /**
+     * 删除结果。
+     */
+    200: DeletedManagedUser;
+};
+
+export type DeleteManagedUserResponse = DeleteManagedUserResponses[keyof DeleteManagedUserResponses];
+
+export type UpdateManagedUserData = {
+    body: UpdateManagedUserRequest;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path: {
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{userId}';
+};
+
+export type UpdateManagedUserErrors = {
+    /**
+     * 缺少必填请求头，响应 code 为 MISSING_REQUIRED_HEADER。
+     */
+    400: ApiProblem;
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    404: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    409: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type UpdateManagedUserError = UpdateManagedUserErrors[keyof UpdateManagedUserErrors];
+
+export type UpdateManagedUserResponses = {
+    /**
+     * 修改后的用户。
+     */
+    200: ManagedUser;
+};
+
+export type UpdateManagedUserResponse = UpdateManagedUserResponses[keyof UpdateManagedUserResponses];
+
+export type ResetManagedUserPasswordData = {
+    body: ResetManagedUserPasswordRequestWritable;
+    headers: {
+        'Idempotency-Key': string;
+    };
+    path: {
+        userId: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/users/{userId}/reset-password';
+};
+
+export type ResetManagedUserPasswordErrors = {
+    /**
+     * 缺少必填请求头，响应 code 为 MISSING_REQUIRED_HEADER。
+     */
+    400: ApiProblem;
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    404: ApiProblem;
+    /**
+     * RFC 9457 标准问题响应。
+     */
+    409: ApiProblem;
+    /**
+     * 请求校验失败，响应 code 为 VALIDATION_FAILED 且 fieldErrors 非空。
+     */
+    422: ApiProblem;
+};
+
+export type ResetManagedUserPasswordError = ResetManagedUserPasswordErrors[keyof ResetManagedUserPasswordErrors];
+
+export type ResetManagedUserPasswordResponses = {
+    /**
+     * 更新版本后的用户；不返回密码或密码哈希。
+     */
+    200: ManagedUser;
+};
+
+export type ResetManagedUserPasswordResponse = ResetManagedUserPasswordResponses[keyof ResetManagedUserPasswordResponses];
 
 export type ListFiscalYearsData = {
     body?: never;
@@ -2019,8 +2491,37 @@ export type ListBudgetContractLibraryOptionsResponses = {
 
 export type ListBudgetContractLibraryOptionsResponse = ListBudgetContractLibraryOptionsResponses[keyof ListBudgetContractLibraryOptionsResponses];
 
+export type ListContractDepartmentOptionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/contracts/department-options';
+};
+
+export type ListContractDepartmentOptionsErrors = {
+    /**
+     * 未认证，响应 code 为 AUTH_REQUIRED。
+     */
+    401: ApiProblem;
+    /**
+     * 无权访问，响应 code 为 FORBIDDEN。
+     */
+    403: ApiProblem;
+};
+
+export type ListContractDepartmentOptionsError = ListContractDepartmentOptionsErrors[keyof ListContractDepartmentOptionsErrors];
+
+export type ListContractDepartmentOptionsResponses = {
+    /**
+     * 按业务顺序排列的已启用部门候选。
+     */
+    200: Array<ContractDepartmentOption>;
+};
+
+export type ListContractDepartmentOptionsResponse = ListContractDepartmentOptionsResponses[keyof ListContractDepartmentOptionsResponses];
+
 export type BatchSaveContractClauseLedgerData = {
-    body: ContractClauseLedgerBatchSaveRequest;
+    body: ContractClauseLedgerBatchSaveRequestWritable;
     headers: {
         'Idempotency-Key': string;
     };
@@ -3157,9 +3658,13 @@ export type DownloadImportTemplateData = {
     };
     query?: {
         /**
-         * 省略时为 3。
+         * 省略时返回中文模板；填 2 或 3 取历史信封格式。
          */
         version?: 2 | 3;
+        /**
+         * 中文模板取字典下拉选项的年度。
+         */
+        year?: number;
     };
     url: '/api/v1/import-export/templates/{module}';
 };

@@ -67,6 +67,7 @@ public class ContractApplicationService implements PaymentAllocationSource {
     private final ContractMapper contractMapper;
     private final BudgetMapper budgetMapper;
     private final DictionaryResolver dictionaryResolver;
+    private final ContractDepartmentOptionService departmentOptions;
     private final FiscalYearService fiscalYearService;
     private final AuthorizationGuard authorizationGuard;
     private final IdempotencyService idempotencyService;
@@ -80,6 +81,7 @@ public class ContractApplicationService implements PaymentAllocationSource {
             ContractMapper contractMapper,
             BudgetMapper budgetMapper,
             DictionaryResolver dictionaryResolver,
+            ContractDepartmentOptionService departmentOptions,
             FiscalYearService fiscalYearService,
             AuthorizationGuard authorizationGuard,
             IdempotencyService idempotencyService,
@@ -91,6 +93,7 @@ public class ContractApplicationService implements PaymentAllocationSource {
         this.contractMapper = contractMapper;
         this.budgetMapper = budgetMapper;
         this.dictionaryResolver = dictionaryResolver;
+        this.departmentOptions = departmentOptions;
         this.fiscalYearService = fiscalYearService;
         this.authorizationGuard = authorizationGuard;
         this.idempotencyService = idempotencyService;
@@ -564,6 +567,11 @@ public class ContractApplicationService implements PaymentAllocationSource {
         requireChangedDictionary(command.autoRenewCode(), "CONTRACT_AUTO_RENEW", year, before, "auto_renew_code");
         requireChangedDictionary(command.exposureCode(), "CONTRACT_EXPOSURE", year, before, "exposure_code");
         requireChangedDictionary(command.accrualStatusCode(), "CONTRACT_ACCRUAL_STATUS", year, before, "accrual_status_code");
+        // 采购分类/监管报表六字段已在 phy 下线，这里只保留 codex 的请购部门与费用归口部门校验。
+        UUID requestDepartmentId = command.details() == null ? null : command.details().requestDepartmentId();
+        UUID costDepartmentId = command.details() == null ? null : command.details().costDepartmentId();
+        requireChangedDepartment(requestDepartmentId, before, "request_department_id");
+        requireChangedDepartment(costDepartmentId, before, "cost_department_id");
         for (ContractExecutionLineCommand line : command.executionLines()) {
             if (line.clause() == null) requireDictionary(line.paymentStageCode(), "CONTRACT_PAYMENT_STAGE", year);
         }
@@ -575,6 +583,12 @@ public class ContractApplicationService implements PaymentAllocationSource {
 
     private void requireDictionary(String code, String type, int year) {
         if (code != null) dictionaryResolver.requireActive(code, type, year);
+    }
+
+    private void requireChangedDepartment(UUID id, Map<String, Object> before, String column) {
+        if (!Objects.equals(id, uuidValue(before, column))) {
+            departmentOptions.requireActive(id);
+        }
     }
 
     private ContractSheetItem loadItem(UUID id) {

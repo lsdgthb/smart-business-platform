@@ -1,6 +1,6 @@
 import type {
   ContractClauseLedgerUpsert, ContractClauseUpsert, ContractExecutionLine, ContractLibraryQueryRequest,
-  ContractSheetBatchSaveResponse, ContractSheetItem, ContractSheetResponse, DictionaryItem,
+  ContractDepartmentOption, ContractSheetBatchSaveResponse, ContractSheetItem, ContractSheetResponse, DictionaryItem,
 } from '@/api/generated/types.gen'
 
 export type { ContractClauseTerms, ContractExecutionLine, ContractMainDetails, ContractSheetItem } from '@/api/generated/types.gen'
@@ -111,4 +111,10 @@ export async function fetchContractDictionary(type: string, year: number, signal
   const response = await fetch(`/api/v1/dictionaries/${type}/candidates?year=${year}`, { credentials: 'same-origin', signal })
   if (!response.ok) throw new Error('选项暂时无法读取。')
   return response.json() as Promise<Pick<DictionaryItem, 'code' | 'labelRaw'>[]>
+}
+
+export async function fetchContractDepartmentOptions(signal?: AbortSignal): Promise<ContractDepartmentOption[]> {
+  const response = await fetch('/api/v1/contracts/department-options', { credentials: 'same-origin', signal })
+  if (!response.ok) throw new Error('部门选项暂时无法读取。')
+  return response.json() as Promise<ContractDepartmentOption[]>
 }

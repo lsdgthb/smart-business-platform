@@ -132,11 +132,11 @@ public final class E2eFixtureInitializer implements ApplicationRunner {
 
         static Set<String> permissionsFor(String fixtureName) {
             return switch (fixtureName) {
-                case "leader" -> Set.of("BUDGET_VIEW", "CONTRACT_VIEW", "INCIDENT_VIEW");
-                case "budget" -> Set.of("BUDGET_VIEW", "BUDGET_EDIT", "CONTRACT_VIEW", "INCIDENT_VIEW", "INCIDENT_EDIT");
-                case "concurrency" -> Set.of("BUDGET_VIEW", "BUDGET_EDIT", "CONTRACT_VIEW");
-                case "contract" -> Set.of("CONTRACT_VIEW");
-                case "restricted" -> Set.of("BUDGET_VIEW", "CONTRACT_VIEW", "INCIDENT_VIEW");
+                case "leader" -> Set.of("BUDGET_VIEW", "CONTRACT_VIEW", "INCIDENT_VIEW", "OVERVIEW_VIEW");
+                case "budget" -> Set.of("BUDGET_VIEW", "BUDGET_EDIT", "CONTRACT_VIEW", "INCIDENT_VIEW", "INCIDENT_EDIT", "OVERVIEW_VIEW");
+                case "concurrency" -> Set.of("BUDGET_VIEW", "BUDGET_EDIT", "CONTRACT_VIEW", "OVERVIEW_VIEW");
+                case "contract" -> Set.of("CONTRACT_VIEW", "OVERVIEW_VIEW");
+                case "restricted" -> Set.of("BUDGET_VIEW", "CONTRACT_VIEW", "INCIDENT_VIEW", "OVERVIEW_VIEW");
                 default -> throw new IllegalArgumentException("Unknown E2E fixture identity: " + fixtureName);
             };
         }

@@ -677,7 +677,7 @@ class MetricQueryIT {
                 INSERT INTO user_data_scope (id, user_id, scope_type, scope_target_id, created_at)
                 VALUES (?, ?, 'DEPARTMENT', ?, UTC_TIMESTAMP(6))
                 """, UUID.randomUUID().toString(), READER_ID.toString(), VISIBLE_DEPARTMENT.toString());
-        for (String permission : Set.of("CONTRACT_VIEW", "BUDGET_VIEW", "INCIDENT_VIEW")) {
+        for (String permission : Set.of("CONTRACT_VIEW", "BUDGET_VIEW", "INCIDENT_VIEW", "OVERVIEW_VIEW")) {
             String permissionId = UUID.randomUUID().toString();
             jdbcTemplate.update("""
                     INSERT INTO iam_permission (id, permission_code, display_name, created_at, updated_at)

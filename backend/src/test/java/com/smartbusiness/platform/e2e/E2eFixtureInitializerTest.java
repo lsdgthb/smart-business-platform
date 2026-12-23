@@ -75,9 +75,9 @@ class E2eFixtureInitializerTest {
         Set<String> concurrency = E2eFixtureInitializer.E2eFixtureSeeder.permissionsFor("concurrency");
         Set<String> restricted = E2eFixtureInitializer.E2eFixtureSeeder.permissionsFor("restricted");
 
-        assertEquals(Set.of("BUDGET_VIEW", "BUDGET_EDIT", "CONTRACT_VIEW", "INCIDENT_VIEW", "INCIDENT_EDIT"), budget);
-        assertEquals(Set.of("BUDGET_VIEW", "BUDGET_EDIT", "CONTRACT_VIEW"), concurrency);
-        assertEquals(Set.of("BUDGET_VIEW", "CONTRACT_VIEW", "INCIDENT_VIEW"), restricted);
+        assertEquals(Set.of("BUDGET_VIEW", "BUDGET_EDIT", "CONTRACT_VIEW", "INCIDENT_VIEW", "INCIDENT_EDIT", "OVERVIEW_VIEW"), budget);
+        assertEquals(Set.of("BUDGET_VIEW", "BUDGET_EDIT", "CONTRACT_VIEW", "OVERVIEW_VIEW"), concurrency);
+        assertEquals(Set.of("BUDGET_VIEW", "CONTRACT_VIEW", "INCIDENT_VIEW", "OVERVIEW_VIEW"), restricted);
         assertFalse(restricted.contains("BUDGET_EDIT"));
     }
 

@@ -13,6 +13,7 @@ import { buildContractColumnDefs, contractTextDropdownOptions, editFields, type 
 import { blankContract, buildContractGridRows, compareContractClauses, dictionaries, editFieldValue, editTaxBasis, insertClauseAtTop, listContractLabels, ownershipChoices, type ContractEditField, type ContractGridRow } from './contractRows'
 import {
   ContractApiProblemError,
+  fetchContractDepartmentOptions,
   fetchContractDictionary,
   fetchContractServerRows,
   saveContractSheet,
@@ -57,9 +58,12 @@ let editorRequest: AbortController | null = null
 const dictionaryChoices = new Map<string, Record<string, string>>()
 const pendingEdit = computed(() => editorDirty.value || (sheet.value?.hasPendingEdit() ?? false))
 const dictionaryLabels = ref<Record<string, string>>({})
+const departmentChoices = ref<Record<string, string>>({})
 const openYears = computed(() => new Set(years.value.filter((year) => year.status === 'OPEN').map((year) => year.year)))
 const openYearOptions = computed(() => [...openYears.value].sort((a, b) => b - a))
-const gridRows = computed(() => buildContractGridRows(draft.rows.value, openYears.value, dictionaryLabels.value))
+const gridRows = computed(() => buildContractGridRows(
+  draft.rows.value, openYears.value, dictionaryLabels.value, departmentChoices.value,
+))
 const rowYears = computed(() => new Map(draft.rows.value.map((row) => [row.id, row.year])))
 let activeLoad: AbortController | null = null
 let loadSequence = 0
@@ -307,7 +311,10 @@ async function loadSheet(): Promise<void> {
     if (!isCurrentLoad(sequence, controller)) return
     const labels = await listContractLabels(rows, controller.signal)
     if (!isCurrentLoad(sequence, controller)) return
+    const departments = await fetchContractDepartmentOptions(controller.signal)
+    if (!isCurrentLoad(sequence, controller)) return
     dictionaryLabels.value = labels
+    departmentChoices.value = Object.fromEntries(departments.map((item) => [item.id, item.label]))
     draft.setBaseline(rows)
     sheetReady.value = true
     await preloadContractDictionaries(rows)
@@ -458,6 +465,10 @@ async function openField(row: ContractGridRow, key: ContractColumnKey): Promise<
       ((input.area === 'clause' || input.area === 'line') && !row.execution)) return
   editorClose.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
   editor.value = { key, row, allowed }
+  if (input.kind === 'department') {
+    editorChoices.value = departmentChoices.value
+    return
+  }
   if (!(key in dictionaries)) return
   const type = dictionaries[key as keyof typeof dictionaries]
   const cacheKey = `${row.year}:${type}`
