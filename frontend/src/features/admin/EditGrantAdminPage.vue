@@ -33,6 +33,9 @@ async function loadUsers(): Promise<void> {
     const response = await fetch(`/api/v1/iam/edit-grant-policies${query}`, { credentials: 'same-origin' })
     if (!response.ok) { error.value = '无法读取用户列表，请稍后重试。'; return }
     users.value = (await response.json()) as UserPolicyView[]
+    // 回填现有截止时间到输入框，避免"已有时间但框内为空、点保存即被清空"的误操作。
+    deadlineDraft.value = Object.fromEntries(
+      users.value.map((user) => [user.userId, toLocalInputValue(user.grantExpiresAt)]))
   } catch {
     error.value = '网络连接异常，请检查网络后重试。'
   } finally {
@@ -80,13 +83,37 @@ function formatDeadline(value: string | null): string {
   return Number.isNaN(parsed.getTime()) ? '未设置' : parsed.toLocaleString()
 }
 
+/** 把后端返回的 UTC ISO 时间转成 <input type="datetime-local"> 需要的本地 "YYYY-MM-DDTHH:mm"。 */
+function toLocalInputValue(value: string | null): string {
+  if (!value) return ''
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
+}
+
 async function saveDeadline(user: UserPolicyView): Promise<void> {
   error.value = ''; status.value = ''
   const raw = deadlineDraft.value[user.userId]?.trim() ?? ''
+  // 「保存」绝不静默清除：空值视为误操作，引导使用带二次确认的独立清除按钮。
+  if (raw === '') {
+    error.value = '请先填写截止时间；如需移除现有截止时间，请使用「清除截止时间」并确认。'
+    return
+  }
   const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-policy`, 'PUT',
-    { grantExpiresAt: raw === '' ? null : new Date(raw).toISOString() })
+    { grantExpiresAt: new Date(raw).toISOString() })
   if (!response?.ok) { error.value = '设置授权截止时间失败，请检查时间后重试。'; return }
-  status.value = raw === '' ? `已清除 ${user.displayName} 的授权截止时间。` : `已更新 ${user.displayName} 的授权截止时间。`
+  status.value = `已更新 ${user.displayName} 的授权截止时间。`
+  await loadUsers()
+}
+
+async function clearDeadline(user: UserPolicyView): Promise<void> {
+  if (!window.confirm(`确定清除 ${user.displayName} 的授权截止时间吗？清除后该用户的编辑授权将不再受截止时间约束。`)) return
+  error.value = ''; status.value = ''
+  const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-policy`, 'PUT',
+    { grantExpiresAt: null })
+  if (!response?.ok) { error.value = '清除授权截止时间失败，请稍后重试。'; return }
+  status.value = `已清除 ${user.displayName} 的授权截止时间。`
   await loadUsers()
 }
 
@@ -135,6 +162,7 @@ onMounted(() => { if (canManage.value) void loadUsers() })
             <button v-if="user.hasCode" type="button" class="muted" @click="clearCode(user)">清除授权码</button>
             <input v-model="deadlineDraft[user.userId]" type="datetime-local" aria-label="授权截止时间" />
             <button type="button" class="muted" @click="saveDeadline(user)">保存截止时间</button>
+            <button v-if="user.grantExpiresAt" type="button" class="danger" @click="clearDeadline(user)">清除截止时间</button>
           </td>
         </tr>
       </tbody>
@@ -166,6 +194,7 @@ td small { display: block; color: #6d7f92; font-size: .78rem; }
 .actions { display: grid; gap: .35rem; min-width: 20rem; }
 button { border: 0; border-radius: .35rem; padding: .4rem .7rem; color: #fff; background: #2749c9; cursor: pointer; }
 button.muted { color: #172033; background: #e9edf3; }
+button.danger { color: #fff; background: #b42318; }
 button:disabled { opacity: .6; cursor: wait; }
 button:focus-visible, input:focus-visible { outline: 3px solid #f1bd3e; outline-offset: 2px; }
 .set { color: #116d3d; font-weight: 700; }
