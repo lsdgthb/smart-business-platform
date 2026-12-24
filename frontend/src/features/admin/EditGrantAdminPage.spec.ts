@@ -14,24 +14,26 @@ const policies = [
   { userId: 'u2', username: 'lisi', displayName: '李四', status: 'ACTIVE', hasCode: false, grantExpiresAt: null, policyUpdatedAt: null },
 ]
 
-function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
 let fetchMock: ReturnType<typeof vi.fn>
 function stubFetch() {
   fetchMock = vi.fn((input: string, init?: RequestInit) => {
     const path = String(input)
+    const method = init?.method
     if (path.includes('/auth/csrf')) return Promise.resolve(jsonResponse({ token: 't', headerName: 'X-XSRF-TOKEN' }))
-    if (path.includes('/edit-grant-policies')) return Promise.resolve(jsonResponse(policies))
-    return Promise.resolve(jsonResponse({ ok: true }))
+    if (method === 'POST' && path.includes('/edit-grant-code')) return Promise.resolve(jsonResponse({ code: 'QW3RTY' }))
+    if (method === 'DELETE' && path.includes('/edit-grant-code')) return Promise.resolve(jsonResponse({ ok: true }))
+    if (method === 'PUT' && path.includes('/edit-grant-policy')) return Promise.resolve(jsonResponse({ ok: true }))
+    return Promise.resolve(jsonResponse(policies))
   })
   vi.stubGlobal('fetch', fetchMock)
 }
 
-const putBodies = () => fetchMock.mock.calls
-  .filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT')
-  .map(([, init]) => JSON.parse(String((init as RequestInit).body)))
+const calls = (method: string) => fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method)
+const putBodies = () => calls('PUT').map(([, init]) => JSON.parse(String((init as RequestInit).body)))
 
 beforeEach(() => {
   pinia = createPinia()
@@ -46,52 +48,68 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('backfills the existing deadline into the input', async () => {
+it('keeps the operations column free of an inline deadline input and save button', async () => {
   const wrapper = mount(EditGrantAdminPage, { global: { plugins: [pinia] } })
   await flushPromises()
 
-  const input = wrapper.findAll('input[type="datetime-local"]')[0]
-  expect((input.element as HTMLInputElement).value).not.toBe('')
-  // 时区安全：回填值按本地时间解析后应与原始截止时刻一致。
-  expect(new Date((input.element as HTMLInputElement).value).getTime()).toBe(new Date(existingDeadline).getTime())
+  expect(wrapper.findAll('input[type="datetime-local"]')).toHaveLength(0) // 列表里不再有行内时间框
+  expect(wrapper.findAll('button').some((b) => b.text() === '保存截止时间')).toBe(false)
+  expect(wrapper.text()).toContain('生成授权码')
 })
 
-it('saving an empty field does not clear the deadline', async () => {
+it('opens a dialog that shows the generated code, a copy button and the prefilled deadline', async () => {
   const wrapper = mount(EditGrantAdminPage, { global: { plugins: [pinia] } })
   await flushPromises()
 
-  const input = wrapper.findAll('input[type="datetime-local"]')[0]
-  await input.setValue('')
-  const saveButtons = wrapper.findAll('button').filter((b) => b.text() === '保存截止时间')
-  await saveButtons[0].trigger('click')
+  const generate = wrapper.findAll('button').find((b) => b.text() === '重新生成授权码')
+  await generate!.trigger('click')
   await flushPromises()
 
-  // 没有发出任何 PUT（尤其不得发送 grantExpiresAt: null）。
-  expect(putBodies()).toHaveLength(0)
-  expect(wrapper.text()).toContain('清除截止时间')
+  const dialog = wrapper.get('[role="dialog"]')
+  expect(dialog.get('[data-testid="generated-edit-grant-code"]').text()).toBe('QW3RTY')
+  expect(dialog.find('[data-testid="copy-code"]').exists()).toBe(true)
+  const deadline = dialog.get('input[type="datetime-local"]').element as HTMLInputElement
+  expect(deadline.value).not.toBe('')
+  expect(new Date(deadline.value).getTime()).toBe(new Date(existingDeadline).getTime())
 })
 
-it('clearing requires confirmation and only then sends null', async () => {
-  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+it('submits the chosen deadline through a single confirm click', async () => {
   const wrapper = mount(EditGrantAdminPage, { global: { plugins: [pinia] } })
   await flushPromises()
 
-  const clearButton = wrapper.findAll('button').find((b) => b.text() === '清除截止时间')
-  expect(clearButton).toBeTruthy()
-  await clearButton!.trigger('click')
+  await wrapper.findAll('button').find((b) => b.text() === '生成授权码')!.trigger('click')
   await flushPromises()
-  expect(putBodies()).toHaveLength(0) // 取消确认，不发送
 
-  confirmSpy.mockReturnValue(true)
-  await clearButton!.trigger('click')
+  const deadlineInput = wrapper.get('[role="dialog"] input[type="datetime-local"]')
+  await deadlineInput.setValue('') // 清空 → 表示不设置截止时间
+  await wrapper.get('[data-testid="grant-dialog-confirm"]').trigger('click')
   await flushPromises()
+
   expect(putBodies()).toEqual([{ grantExpiresAt: null }])
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
 })
 
-it('offers no clear button for a user without an existing deadline', async () => {
+it('copies the code via the clipboard API', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   const wrapper = mount(EditGrantAdminPage, { global: { plugins: [pinia] } })
   await flushPromises()
 
-  // 只有张三（有截止时间）显示清除按钮，李四（无）不显示 → 共 1 个。
-  expect(wrapper.findAll('button').filter((b) => b.text() === '清除截止时间')).toHaveLength(1)
+  await wrapper.findAll('button').find((b) => b.text() === '重新生成授权码')!.trigger('click')
+  await flushPromises()
+  await wrapper.get('[data-testid="copy-code"]').trigger('click')
+  await flushPromises()
+
+  expect(writeText).toHaveBeenCalledWith('QW3RTY')
+  expect(wrapper.get('[data-testid="copy-code"]').text()).toBe('已复制')
+})
+
+it('clears an existing code from the operations column', async () => {
+  const wrapper = mount(EditGrantAdminPage, { global: { plugins: [pinia] } })
+  await flushPromises()
+
+  await wrapper.findAll('button').find((b) => b.text() === '清除授权码')!.trigger('click')
+  await flushPromises()
+
+  expect(calls('DELETE').length).toBe(1)
 })

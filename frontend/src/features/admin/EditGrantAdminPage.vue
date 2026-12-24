@@ -21,9 +21,14 @@ const search = ref('')
 const loading = ref(false)
 const error = ref('')
 const status = ref('')
-const generatedCode = ref('')
-const generatedFor = ref('')
-const deadlineDraft = ref<Record<string, string>>({})
+
+// 生成授权码弹窗：点「生成授权码」后立即生成并展示，可在同一弹窗选择截止时间，一个「确定」按钮统一提交。
+const dialogOpen = ref(false)
+const dialogUser = ref<UserPolicyView | null>(null)
+const dialogCode = ref('')
+const dialogDeadline = ref('')
+const dialogBusy = ref(false)
+const copied = ref(false)
 
 async function loadUsers(): Promise<void> {
   loading.value = true
@@ -33,9 +38,6 @@ async function loadUsers(): Promise<void> {
     const response = await fetch(`/api/v1/iam/edit-grant-policies${query}`, { credentials: 'same-origin' })
     if (!response.ok) { error.value = '无法读取用户列表，请稍后重试。'; return }
     users.value = (await response.json()) as UserPolicyView[]
-    // 回填现有截止时间到输入框，避免"已有时间但框内为空、点保存即被清空"的误操作。
-    deadlineDraft.value = Object.fromEntries(
-      users.value.map((user) => [user.userId, toLocalInputValue(user.grantExpiresAt)]))
   } catch {
     error.value = '网络连接异常，请检查网络后重试。'
   } finally {
@@ -59,30 +61,6 @@ async function write(path: string, method: string, body?: object): Promise<Respo
   }
 }
 
-async function generateCode(user: UserPolicyView): Promise<void> {
-  error.value = ''; status.value = ''
-  const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-code`, 'POST')
-  if (!response?.ok) { error.value = '生成编辑授权码失败，请稍后重试。'; return }
-  const payload = (await response.json()) as { code: string }
-  generatedCode.value = payload.code
-  generatedFor.value = `${user.displayName}（${user.username}）`
-  await loadUsers()
-}
-
-async function clearCode(user: UserPolicyView): Promise<void> {
-  error.value = ''; status.value = ''
-  const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-code`, 'DELETE')
-  if (!response?.ok) { error.value = '清除编辑授权码失败，请稍后重试。'; return }
-  status.value = `已清除 ${user.displayName} 的编辑授权码，该用户将改用登录密码开启编辑。`
-  await loadUsers()
-}
-
-function formatDeadline(value: string | null): string {
-  if (!value) return '未设置'
-  const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? '未设置' : parsed.toLocaleString()
-}
-
 /** 把后端返回的 UTC ISO 时间转成 <input type="datetime-local"> 需要的本地 "YYYY-MM-DDTHH:mm"。 */
 function toLocalInputValue(value: string | null): string {
   if (!value) return ''
@@ -92,28 +70,84 @@ function toLocalInputValue(value: string | null): string {
   return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
 }
 
-async function saveDeadline(user: UserPolicyView): Promise<void> {
+function formatDeadline(value: string | null): string {
+  if (!value) return '未设置'
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? '未设置' : parsed.toLocaleString()
+}
+
+async function generateCode(user: UserPolicyView): Promise<void> {
   error.value = ''; status.value = ''
-  const raw = deadlineDraft.value[user.userId]?.trim() ?? ''
-  // 「保存」绝不静默清除：空值视为误操作，引导使用带二次确认的独立清除按钮。
-  if (raw === '') {
-    error.value = '请先填写截止时间；如需移除现有截止时间，请使用「清除截止时间」并确认。'
-    return
-  }
-  const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-policy`, 'PUT',
-    { grantExpiresAt: new Date(raw).toISOString() })
-  if (!response?.ok) { error.value = '设置授权截止时间失败，请检查时间后重试。'; return }
-  status.value = `已更新 ${user.displayName} 的授权截止时间。`
+  const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-code`, 'POST')
+  if (!response?.ok) { error.value = '生成编辑授权码失败，请稍后重试。'; return }
+  const payload = (await response.json()) as { code: string }
+  dialogUser.value = user
+  dialogCode.value = payload.code
+  // 回填该用户现有截止时间，管理员可直接确认或调整，无需再单独保存。
+  dialogDeadline.value = toLocalInputValue(user.grantExpiresAt)
+  copied.value = false
+  dialogOpen.value = true
   await loadUsers()
 }
 
-async function clearDeadline(user: UserPolicyView): Promise<void> {
-  if (!window.confirm(`确定清除 ${user.displayName} 的授权截止时间吗？清除后该用户的编辑授权将不再受截止时间约束。`)) return
+async function confirmDialog(): Promise<void> {
+  const user = dialogUser.value
+  if (!user) return
   error.value = ''; status.value = ''
-  const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-policy`, 'PUT',
-    { grantExpiresAt: null })
-  if (!response?.ok) { error.value = '清除授权截止时间失败，请稍后重试。'; return }
-  status.value = `已清除 ${user.displayName} 的授权截止时间。`
+  const raw = dialogDeadline.value.trim()
+  let iso: string | null = null
+  if (raw !== '') {
+    const parsed = new Date(raw)
+    if (Number.isNaN(parsed.getTime())) { error.value = '截止时间格式不正确，请重新选择。'; return }
+    iso = parsed.toISOString()
+  }
+  dialogBusy.value = true
+  try {
+    const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-policy`, 'PUT',
+      { grantExpiresAt: iso })
+    if (!response?.ok) { error.value = '设置授权截止时间失败，请检查时间后重试。'; return }
+    status.value = `已为 ${user.displayName} 生成授权码并更新授权截止时间。`
+    closeDialog()
+    await loadUsers()
+  } finally {
+    dialogBusy.value = false
+  }
+}
+
+function closeDialog(): void {
+  dialogOpen.value = false
+  dialogUser.value = null
+  dialogCode.value = ''
+  dialogDeadline.value = ''
+  copied.value = false
+}
+
+/** 非安全上下文（内网 http）下 navigator.clipboard 可能不可用，回退到临时文本域 + execCommand。 */
+async function copyCode(): Promise<void> {
+  const code = dialogCode.value
+  if (!code) return
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(code); copied.value = true; return } catch { /* 继续回退 */ }
+  }
+  const field = document.createElement('textarea')
+  field.value = code
+  field.setAttribute('readonly', '')
+  field.style.position = 'fixed'
+  field.style.top = '-1000px'
+  document.body.appendChild(field)
+  field.select()
+  let ok = false
+  try { ok = document.execCommand('copy') } catch { ok = false }
+  document.body.removeChild(field)
+  if (ok) copied.value = true
+  else error.value = '自动复制失败，请手动选中授权码复制。'
+}
+
+async function clearCode(user: UserPolicyView): Promise<void> {
+  error.value = ''; status.value = ''
+  const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-code`, 'DELETE')
+  if (!response?.ok) { error.value = '清除编辑授权码失败，请稍后重试。'; return }
+  status.value = `已清除 ${user.displayName} 的编辑授权码，该用户将改用登录密码开启编辑。`
   await loadUsers()
 }
 
@@ -128,7 +162,7 @@ onMounted(() => { if (canManage.value) void loadUsers() })
   <main v-if="canManage" data-testid="edit-grant-admin-page" class="edit-grant-admin" aria-labelledby="edit-grant-admin-title">
     <p class="eyebrow">管理</p>
     <h1 id="edit-grant-admin-title">编辑授权</h1>
-    <p class="intro">为用户生成验证码式的编辑授权码并设置授权截止时间。授权码明文只在生成时显示一次，请转告用户；重新生成将使旧授权码作废。</p>
+    <p class="intro">为用户生成验证码式的编辑授权码并设置授权截止时间。授权码明文只在生成时显示一次，请在弹窗中复制并转告用户；重新生成将使旧授权码作废。</p>
 
     <div class="toolbar">
       <input v-model="search" type="search" placeholder="按账号或姓名搜索" @keydown.enter="loadUsers" />
@@ -160,20 +194,34 @@ onMounted(() => { if (canManage.value) void loadUsers() })
           <td class="actions">
             <button type="button" @click="generateCode(user)">{{ user.hasCode ? '重新生成授权码' : '生成授权码' }}</button>
             <button v-if="user.hasCode" type="button" class="muted" @click="clearCode(user)">清除授权码</button>
-            <input v-model="deadlineDraft[user.userId]" type="datetime-local" aria-label="授权截止时间" />
-            <button type="button" class="muted" @click="saveDeadline(user)">保存截止时间</button>
-            <button v-if="user.grantExpiresAt" type="button" class="danger" @click="clearDeadline(user)">清除截止时间</button>
           </td>
         </tr>
       </tbody>
     </table>
     <p v-else-if="!loading && !error" role="status">没有匹配的用户。</p>
 
-    <section v-if="generatedCode" class="generated-code" role="alertdialog" aria-labelledby="generated-code-title">
-      <h2 id="generated-code-title">编辑授权码已生成</h2>
-      <p>请将以下授权码告知 <strong>{{ generatedFor }}</strong>。明文仅显示这一次，关闭后无法再次查看；重新生成将作废旧码。</p>
-      <code data-testid="generated-edit-grant-code">{{ generatedCode }}</code>
-      <button type="button" @click="generatedCode = ''; generatedFor = ''">我已记录，关闭</button>
+    <section v-if="dialogOpen && dialogUser" class="dialog-mask" role="dialog" aria-modal="true" aria-labelledby="grant-dialog-title"
+      @keydown.esc="closeDialog">
+      <div class="dialog">
+        <h2 id="grant-dialog-title">为 {{ dialogUser.displayName }}（{{ dialogUser.username }}）生成编辑授权码</h2>
+
+        <p class="hint">请将以下授权码告知该用户。明文仅显示这一次，关闭后无法再次查看；重新生成将作废旧码。</p>
+        <div class="code-row">
+          <code data-testid="generated-edit-grant-code">{{ dialogCode }}</code>
+          <button type="button" class="muted" data-testid="copy-code" @click="copyCode">{{ copied ? '已复制' : '复制' }}</button>
+        </div>
+
+        <label class="deadline-field">
+          <span>授权截止时间</span>
+          <input v-model="dialogDeadline" type="datetime-local" aria-label="授权截止时间" />
+        </label>
+        <p class="sub">留空表示不设置截止时间；确认后将立即生效。</p>
+
+        <div class="dialog-actions">
+          <button type="button" class="muted" @click="closeDialog">关闭</button>
+          <button type="button" class="primary" :disabled="dialogBusy" data-testid="grant-dialog-confirm" @click="confirmDialog">确定</button>
+        </div>
+      </div>
     </section>
   </main>
 </template>
@@ -191,19 +239,24 @@ table { width: 100%; border-collapse: collapse; }
 th, td { border-bottom: 1px solid #d9dee8; padding: .6rem .5rem; text-align: left; vertical-align: top; }
 th { color: #43536b; background: #edf2f8; font-size: .85rem; }
 td small { display: block; color: #6d7f92; font-size: .78rem; }
-.actions { display: grid; gap: .35rem; min-width: 20rem; }
+.actions { display: grid; gap: .35rem; min-width: 14rem; }
 button { border: 0; border-radius: .35rem; padding: .4rem .7rem; color: #fff; background: #2749c9; cursor: pointer; }
 button.muted { color: #172033; background: #e9edf3; }
 button.danger { color: #fff; background: #b42318; }
+button.primary { color: #fff; background: #2749c9; }
 button:disabled { opacity: .6; cursor: wait; }
 button:focus-visible, input:focus-visible { outline: 3px solid #f1bd3e; outline-offset: 2px; }
 .set { color: #116d3d; font-weight: 700; }
 .expired { color: #b42318; }
 .disabled { color: #8b98a8; }
-.generated-code { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1.5rem; background: rgb(23 32 51 / 45%); }
-.generated-code > * { max-width: 26rem; }
-.generated-code h2, .generated-code p { margin: 0; }
-.generated-code p { margin-bottom: .8rem; color: #526070; }
-.generated-code code { display: block; margin-bottom: 1rem; padding: .8rem 1rem; border: 2px dashed #2749c9; border-radius: .5rem; background: #f2f6ff; font-size: 1.6rem; letter-spacing: .3rem; text-align: center; }
+.dialog-mask { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1.5rem; background: rgb(23 32 51 / 45%); }
+.dialog { display: grid; gap: .8rem; max-width: 30rem; width: 100%; padding: 1.4rem; border-radius: .6rem; background: #fff; box-shadow: 0 12px 40px rgb(23 32 51 / 25%); }
+.dialog h2 { font-size: 1.05rem; }
+.hint { color: #526070; font-size: .9rem; }
+.code-row { display: flex; align-items: center; gap: .6rem; }
+.code-row code { flex: 1; padding: .8rem 1rem; border: 2px dashed #2749c9; border-radius: .5rem; background: #f2f6ff; font-size: 1.5rem; letter-spacing: .3rem; text-align: center; }
+.deadline-field { display: grid; gap: .3rem; color: #43536b; font-weight: 600; }
+.sub { color: #6d7f92; font-size: .82rem; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .4rem; }
 @media (max-width: 720px) { .actions { min-width: 0; } }
 </style>
