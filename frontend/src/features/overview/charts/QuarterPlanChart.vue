@@ -37,11 +37,11 @@ function width(amountCents: string): string {
 </template>
 
 <style scoped>
-.chart-card { display: grid; gap: .75rem; padding: 1rem; border: 1px solid #d9dee8; border-radius: .5rem; background: #fff; }
-h2, p { margin: 0; } header p, .chart-summary { color: #52514e; } .chart-summary:focus { outline: 3px solid #2864dc; outline-offset: 2px; }
+.chart-card { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--platform-line); border-radius: .5rem; background: #fff; }
+h2, p { margin: 0; } header p, .chart-summary { color: #52514e; } .chart-summary:focus { outline: 3px solid var(--platform-blue); outline-offset: 2px; }
 .quarter-bars { display: grid; gap: .8rem; padding-block: .5rem; } .quarter-row { display: grid; grid-template-columns: 5rem minmax(8rem, 1fr) auto; align-items: center; gap: .75rem; }
-.track { height: .75rem; overflow: hidden; border-radius: 999px; background: #e7edf5; } .fill { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: #2864dc; }
-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } th, td { padding: .45rem; border: 1px solid #d9dee8; text-align: left; } caption { padding-bottom: .4rem; text-align: left; font-weight: 700; }
+.track { height: .75rem; overflow: hidden; border-radius: 999px; background: #e7edf5; } .fill { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--platform-blue); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } th, td { padding: .45rem; border: 1px solid var(--platform-line); text-align: left; } caption { padding-bottom: .4rem; text-align: left; font-weight: 700; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 @media (max-width: 420px) { .quarter-row { grid-template-columns: 4.5rem minmax(4rem, 1fr); } .quarter-row > span:last-child { grid-column: 2; } }
 </style>

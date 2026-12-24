@@ -29,6 +29,6 @@ defineExpose({ getValue, afterGuiAttached })
 </template>
 
 <style scoped>
-.money-editor { width: 100%; height: 100%; box-sizing: border-box; border: 0; padding: 0 .5rem; background: #fff; color: #172033; font: inherit; }
+.money-editor { width: 100%; height: 100%; box-sizing: border-box; border: 0; padding: 0 .5rem; background: #fff; color: var(--platform-ink); font: inherit; }
 .money-editor:focus { outline: 2px solid #2c6eaa; outline-offset: -2px; }
 </style>

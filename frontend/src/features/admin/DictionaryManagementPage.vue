@@ -209,20 +209,20 @@ watch(() => props.type, loadForType)
 </template>
 
 <style scoped>
-.management-page { display: grid; gap: 1rem; max-width: 82rem; margin: 0 auto; padding: 2rem; color: #172033; font-family: Arial, sans-serif; }
+.management-page { display: grid; gap: 1rem; max-width: 82rem; margin: 0 auto; padding: 2rem; color: var(--platform-ink); }
 header p, h1 { margin: 0; }
 header { display: grid; gap: 0.4rem; }
-.eyebrow { color: #4361ee; font-size: 0.875rem; font-weight: 700; }
-.history-note { margin: 0; border-left: 0.25rem solid #4361ee; padding: 0.65rem 0.8rem; background: #eef3ff; }
+.eyebrow { color: var(--platform-blue); font-size: 0.875rem; font-weight: 700; }
+.history-note { margin: 0; border-left: 0.25rem solid var(--platform-blue); padding: 0.65rem 0.8rem; background: #eef3ff; }
 .new-item { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 0.75rem; }
 label { display: grid; gap: 0.4rem; font-weight: 600; }
-input { min-width: 0; padding: 0.55rem; border: 1px solid #aeb8c8; border-radius: 0.35rem; font: inherit; }
-button { border: 0; border-radius: 0.35rem; padding: 0.55rem 0.7rem; background: #2749c9; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+input { min-width: 0; padding: 0.55rem; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; }
+button { border: 0; border-radius: var(--platform-radius-sm); padding: 0.55rem 0.7rem; background: var(--platform-blue); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 button:disabled { cursor: wait; opacity: 0.7; }
 table { width: 100%; border-collapse: collapse; background: #fff; }
-th, td { padding: 0.65rem; border: 1px solid #d9dee8; text-align: left; vertical-align: middle; }
+th, td { padding: 0.65rem; border: 1px solid var(--platform-line); text-align: left; vertical-align: middle; }
 td input { width: 100%; }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.error { margin: 0; color: #b42318; }
+.error { margin: 0; color: var(--platform-danger); }
 @media (max-width: 760px) { .new-item { grid-template-columns: 1fr; } table { display: block; overflow-x: auto; } }
 </style>

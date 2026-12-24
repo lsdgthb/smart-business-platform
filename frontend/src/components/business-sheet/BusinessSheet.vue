@@ -519,13 +519,13 @@ function onGridPaste(event: ClipboardEvent): void {
 </template>
 
 <style scoped>
-.business-sheet { display: grid; min-width: 0; border: 1px solid #d6dee8; border-radius: 8px; background: #fff; }
+.business-sheet { display: grid; min-width: 0; border: 1px solid var(--platform-line); border-radius: var(--platform-radius); background: var(--platform-card); box-shadow: var(--platform-shadow); }
 .sheet-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; }
 .sheet-toolbar h2 { margin: 0; font-size: 13px; }
 .sheet-search { display: flex; gap: 6px; min-width: 0; }
 .sheet-search input { width: min(190px, 48vw); min-width: 0; min-height: 30px; padding: 5px 8px; border: 1px solid var(--platform-line); border-radius: 5px; font-size: 12px; }
 .grid-frame { min-width: 0; border-block: 1px solid var(--platform-line); }
-.business-grid { width: 100%; height: max(420px, calc(100dvh - 320px)); --ag-font-family: inherit; --ag-font-size: 11px; --ag-background-color: #fff; --ag-foreground-color: #27364b; --ag-header-background-color: #edf2f8; --ag-header-foreground-color: #43536b; --ag-border-color: var(--platform-table-line); --ag-row-border-color: var(--platform-table-line); --ag-header-column-separator-color: var(--platform-table-line); --ag-wrapper-border-radius: 0; --ag-cell-horizontal-padding: 7px; --ag-row-hover-color: #f7f9fc; --ag-header-column-separator-display: block; }
+.business-grid { width: 100%; height: max(420px, calc(100dvh - 320px)); --ag-font-family: inherit; --ag-font-size: 12px; --ag-background-color: #fff; --ag-foreground-color: var(--platform-ink); --ag-header-background-color: #f8fafc; --ag-header-foreground-color: var(--platform-muted); --ag-border-color: var(--platform-table-line); --ag-row-border-color: #f1f5f9; --ag-header-column-separator-color: var(--platform-table-line); --ag-wrapper-border-radius: 0; --ag-cell-horizontal-padding: 10px; --ag-row-hover-color: var(--platform-tint); --ag-header-column-separator-display: block; }
 .business-grid :deep(.ag-root-wrapper) { border: 0; }
 .business-grid :deep(.ag-cell) { border-right: 1px solid var(--platform-table-line); }
 .business-grid :deep(.ag-header-cell), .business-grid :deep(.ag-header-group-cell) { border-right: 1px solid var(--platform-table-line); border-bottom: 1px solid var(--platform-table-line); }

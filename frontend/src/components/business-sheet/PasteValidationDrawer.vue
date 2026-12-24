@@ -22,5 +22,5 @@ defineEmits<{ close: [] }>()
 header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 h2, p { margin: 0; } p { margin-top: .5rem; } ol { max-height: 14rem; overflow: auto; margin-bottom: 0; padding-left: 1.3rem; }
 button { border: 1px solid #8a4b08; border-radius: .2rem; padding: .35rem .6rem; background: #fff; color: #442100; font: inherit; cursor: pointer; }
-button:focus-visible { outline: 3px solid #172033; outline-offset: 2px; }
+button:focus-visible { outline: 3px solid var(--platform-ink); outline-offset: 2px; }
 </style>

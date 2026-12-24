@@ -118,7 +118,7 @@ onMounted(() => { void load() })
 .history-table-wrap { overflow-x: auto; border: 1px solid var(--platform-table-line); }
 table { width: 100%; min-width: 48rem; border-collapse: collapse; background: #fff; }
 th, td { padding: .65rem .75rem; border: 1px solid var(--platform-table-line); text-align: left; }
-th { background: #edf2f8; }
+th { background: #f8fafc; }
 .money { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .history-page { padding: 1rem; } }
 </style>

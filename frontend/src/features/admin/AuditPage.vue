@@ -17,8 +17,8 @@ const canViewAudit = computed(() => auth.currentUser?.permissions.includes('IAM_
 </template>
 
 <style scoped>
-.unavailable-page { display: grid; gap: .75rem; max-width: 52rem; margin: 0 auto; padding: 2rem; color: #172033; font-family: Arial, sans-serif; }
+.unavailable-page { display: grid; gap: .75rem; max-width: 52rem; margin: 0 auto; padding: 2rem; color: var(--platform-ink); }
 .eyebrow, h1, p { margin: 0; }
-.eyebrow { color: #4361ee; font-size: .875rem; font-weight: 700; }
+.eyebrow { color: var(--platform-blue); font-size: .875rem; font-weight: 700; }
 [role="status"] { border-left: 4px solid #a26a00; padding-left: .75rem; color: #6d4800; font-weight: 700; }
 </style>

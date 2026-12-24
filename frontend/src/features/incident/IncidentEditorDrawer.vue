@@ -143,17 +143,17 @@ function submit(): void {
 </template>
 
 <style scoped>
-.drawer { position: fixed; z-index: 10; top: 0; right: 0; width: min(42rem, 100vw); height: 100vh; overflow: auto; box-sizing: border-box; padding: 1.25rem; background: #fff; box-shadow: -8px 0 24px rgb(15 23 42 / 18%); color: #172033; font-family: Arial, sans-serif; }
+.drawer { position: fixed; z-index: 10; top: 0; right: 0; width: min(42rem, 100vw); height: 100vh; overflow: auto; box-sizing: border-box; padding: 1.25rem; background: #fff; box-shadow: -8px 0 24px rgb(15 23 42 / 18%); color: var(--platform-ink); }
 .drawer-header { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
 .drawer-header h2, .drawer-header p { margin: 0; }
-.eyebrow { color: #4361ee; font-size: .875rem; font-weight: 700; }
+.eyebrow { color: var(--platform-blue); font-size: .875rem; font-weight: 700; }
 form { display: grid; gap: .75rem; margin-top: 1rem; }
 label, fieldset { display: grid; gap: .35rem; font-weight: 700; }
-input, select, textarea { box-sizing: border-box; width: 100%; border: 1px solid #64748b; border-radius: .25rem; padding: .5rem; background: #fff; color: #172033; font: inherit; }
+input, select, textarea { box-sizing: border-box; width: 100%; border: 1px solid var(--platform-muted); border-radius: var(--platform-radius-sm); padding: .5rem; background: #fff; color: var(--platform-ink); font: inherit; }
 textarea { min-height: 4.5rem; resize: vertical; }
 .choice { display: flex; align-items: center; font-weight: 400; }
 .choice input { width: auto; }
-.error { border-left: 4px solid #b42318; padding-left: .65rem; color: #8f1d15; font-weight: 700; }
-button { border: 0; border-radius: .35rem; padding: .55rem .75rem; background: #2749c9; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.error { border-left: 4px solid var(--platform-danger); padding-left: .65rem; color: #8f1d15; font-weight: 700; }
+button { border: 0; border-radius: .35rem; padding: .55rem .75rem; background: var(--platform-blue); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .65; }
 </style>

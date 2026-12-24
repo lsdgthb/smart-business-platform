@@ -98,15 +98,15 @@ onBeforeUnmount(clearPassword)
 
 <style scoped>
 .edit-grant-dialog { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 1.5rem; background: rgb(23 32 51 / 45%); }
-.edit-grant-card { display: grid; width: min(100%, 27rem); gap: 1rem; padding: 1.5rem; border: 1px solid #d9dee8; border-radius: .5rem; background: #fff; box-shadow: 0 .75rem 2rem rgb(23 32 51 / 25%); }
+.edit-grant-card { display: grid; width: min(100%, 27rem); gap: 1rem; padding: 1.5rem; border: 1px solid var(--platform-line); border-radius: .5rem; background: #fff; box-shadow: 0 .75rem 2rem rgb(23 32 51 / 25%); }
 .edit-grant-card h2, .edit-grant-card p { margin: 0; }
-.edit-grant-card > p { color: #526070; }
+.edit-grant-card > p { color: var(--platform-muted); }
 label { display: grid; gap: .4rem; font-weight: 700; }
-input { box-sizing: border-box; width: 100%; padding: .65rem; border: 1px solid #aeb8c8; border-radius: .35rem; font: inherit; }
-.edit-grant-status { min-height: 1.25rem; color: #b42318; }
+input { box-sizing: border-box; width: 100%; padding: .65rem; border: 1px solid var(--platform-line); border-radius: .35rem; font: inherit; }
+.edit-grant-status { min-height: 1.25rem; color: var(--platform-danger); }
 .edit-grant-actions { display: flex; justify-content: flex-end; gap: .5rem; }
-button { border: 0; border-radius: .35rem; padding: .6rem .8rem; color: #fff; background: #2749c9; font: inherit; font-weight: 700; cursor: pointer; }
-button[type="button"] { color: #172033; background: #e9edf3; }
+button { border: 0; border-radius: .35rem; padding: .6rem .8rem; color: #fff; background: var(--platform-blue); font: inherit; font-weight: 700; cursor: pointer; }
+button[type="button"] { color: var(--platform-ink); background: #e9edf3; }
 button:disabled { cursor: wait; opacity: .7; }
 button:focus-visible, input:focus-visible { outline: 3px solid #f1bd3e; outline-offset: 2px; }
 </style>
