@@ -52,8 +52,8 @@ table th, table td { border: 1px solid var(--platform-table-line); }
 .platform-button.primary:hover:not(:disabled) { background: #1a4daa; color: #fff; }
 .platform-button:disabled { opacity: .6; cursor: not-allowed; }
 
-/* ── 统一页面骨架（对齐受控导入页比例） ─────────────────────── */
-.page { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
+/* ── 统一页面骨架（对齐受控导入页比例，铺满宽度不居中） ───────── */
+.page { display: grid; gap: 24px; width: 100%; padding: 24px 28px 40px; color: var(--platform-ink); }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .page-head h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: .01em; }
 .page-head .sub { margin: 6px 0 0; color: var(--platform-muted); font-size: 14px; }

@@ -109,7 +109,7 @@ onMounted(() => { void load() })
 </template>
 
 <style scoped>
-.history-page { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
+.history-page { display: grid; gap: 24px; width: 100%; padding: 24px 28px 40px; color: var(--platform-ink); }
 .history-page header h1, .history-page header p { margin: 0; }
 .history-page header h1 { font-size: 24px; font-weight: 700; }
 .history-page header div { display: grid; gap: .5rem; }

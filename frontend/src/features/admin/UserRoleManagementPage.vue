@@ -283,7 +283,7 @@ onMounted(() => { void load() })
 </template>
 
 <style scoped>
-.management-page { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
+.management-page { display: grid; gap: 24px; width: 100%; padding: 24px 28px 40px; color: var(--platform-ink); }
 .page-header, .search-bar, .pager, .dialog-actions, .actions { display: flex; align-items: center; }
 .page-header { justify-content: space-between; gap: 16px; }.page-header p, h1, h2, p { margin: 0; }.page-header h1 { font-size: 24px; font-weight: 700; }.eyebrow { color: var(--platform-blue); font-size: 13px; font-weight: 700; }
 .search-bar { gap: 12px; padding: 20px 24px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius); background: var(--platform-card); box-shadow: var(--platform-shadow); }.search-bar label { display: flex; align-items: center; gap: 8px; }

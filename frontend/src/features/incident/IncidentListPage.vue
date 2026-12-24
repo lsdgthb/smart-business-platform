@@ -344,7 +344,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onPopState))
 </template>
 
 <style scoped>
-.incident-page { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; min-width: 0; padding: 28px 24px 44px; color: var(--platform-ink); }
+.incident-page { display: grid; gap: 24px; width: 100%; min-width: 0; padding: 24px 28px 40px; color: var(--platform-ink); }
 .page-header, .section-heading { display: flex; justify-content: space-between; gap: 16px; align-items: start; }
 .page-header h1, .page-header p, .section-heading h2, .section-heading p { margin: 0; }.page-header h1 { font-size: 24px; font-weight: 700; }
 .page-header > div > p:last-child { margin-top: 6px; color: var(--platform-muted); font-size: 14px; }.eyebrow { color: var(--platform-blue); font-size: 13px; font-weight: 700; }

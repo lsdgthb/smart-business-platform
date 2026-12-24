@@ -184,7 +184,7 @@ onErrorCaptured((error) => {
 .session-error { margin: 0; padding: 6px 20px; border-bottom: 1px solid #f3c7c3; background: #fff4f2; color: var(--platform-danger); font-size: 12px; }
 .app-content { min-width: 0; }
 .welcome-page h2, .welcome-page p, .error-page h2, .error-page p { margin: 0; }
-.welcome-page, .error-page { display: grid; gap: .5rem; max-width: 72rem; margin: 0 auto; padding: 2rem; }
+.welcome-page, .error-page { display: grid; gap: .5rem; width: 100%; padding: 24px 28px 40px; }
 .error-page { max-width: 52rem; border-left: 4px solid var(--platform-danger); color: #6f1d16; }
 .error-page button { justify-self: start; }
 @media (max-width: 850px) {

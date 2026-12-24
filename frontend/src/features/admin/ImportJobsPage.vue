@@ -133,7 +133,7 @@ onBeforeUnmount(() => { if (poller !== undefined) window.clearInterval(poller) }
 </template>
 
 <style scoped>
-.import-page { display: grid; gap: 1.25rem; max-width: 72rem; margin: 0 auto; padding: 2rem; color: var(--platform-ink); }
+.import-page { display: grid; gap: 1.25rem; width: 100%; padding: 24px 28px 40px; color: var(--platform-ink); }
 .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; border-bottom: 3px solid var(--platform-blue); }
 .page-heading h1, h2, p { margin: 0; }
 .page-heading div { display: grid; gap: .45rem; }

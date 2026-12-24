@@ -212,7 +212,7 @@ watch(() => props.type, loadForType)
 </template>
 
 <style scoped>
-.management-page { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
+.management-page { display: grid; gap: 24px; width: 100%; padding: 24px 28px 40px; color: var(--platform-ink); }
 header p, h1 { margin: 0; }
 header { display: grid; gap: 0.5rem; }
 header h1 { font-size: 24px; font-weight: 700; }

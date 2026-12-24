@@ -229,7 +229,7 @@ onMounted(() => { if (canManage.value) void loadUsers() })
 </template>
 
 <style scoped>
-.edit-grant-admin { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
+.edit-grant-admin { display: grid; gap: 24px; width: 100%; padding: 24px 28px 40px; color: var(--platform-ink); }
 .eyebrow, h1, h2, p { margin: 0; }
 h1 { font-size: 24px; font-weight: 700; }
 .eyebrow { color: var(--platform-blue); font-size: 13px; font-weight: 700; }
