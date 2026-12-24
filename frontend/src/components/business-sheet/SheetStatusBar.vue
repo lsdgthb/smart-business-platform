@@ -19,6 +19,6 @@ defineProps<{
 </template>
 
 <style scoped>
-.sheet-status-bar { display: flex; flex-wrap: wrap; gap: 8px 15px; padding: 9px 12px; color: var(--platform-muted); font-size: 11px; }
-.validation { color: #755009; font-weight: 700; }
+.sheet-status-bar { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 10px 14px; color: var(--platform-muted); font-size: 12px; background: var(--platform-card); border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); }
+.validation { color: var(--platform-gold); font-weight: 600; }
 </style>

@@ -40,11 +40,11 @@ defineEmits<{ requestEdit: []; save: []; discard: [] }>()
 
 <style scoped>
 .sheet-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.sheet-heading h1 { margin: 0 0 5px; font-size: 21px; line-height: 1.25; }
-.sheet-heading p { max-width: 65ch; color: var(--platform-muted); font-size: 12px; line-height: 1.55; }
-.sheet-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.edit-state { border-radius: 5px; padding: 7px 9px; background: #e9eef5; color: #48586d; font-size: 11px; white-space: nowrap; }
-.edit-state.active { background: #e9f7ee; color: #186844; }
-.edit-state.expired { background: #fff2d9; color: #754b08; }
+.sheet-heading h1 { margin: 0 0 5px; font-size: 22px; line-height: 1.3; font-weight: 650; letter-spacing: .01em; }
+.sheet-heading p { max-width: 65ch; color: var(--platform-muted); font-size: 13px; line-height: 1.6; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.edit-state { border-radius: var(--platform-radius-sm); padding: 7px 11px; background: var(--platform-tint); color: var(--platform-muted); font-size: 12px; font-weight: 550; white-space: nowrap; }
+.edit-state.active { background: #e6f7ee; color: #0c6e40; }
+.edit-state.expired { background: #fff8e8; color: var(--platform-gold); }
 @media (max-width: 850px) { .sheet-heading { flex-direction: column; gap: 8px; } }
 </style>
