@@ -62,9 +62,16 @@ public class EditGrantPolicyController {
                 String.valueOf(row.get("username")),
                 String.valueOf(row.get("display_name")),
                 String.valueOf(row.get("status")),
-                Boolean.TRUE.equals(row.get("has_code")),
+                hasCode(row.get("has_code")),
                 deadline(row),
                 updatedAt(row))).toList();
+    }
+
+    /** MySQL 的布尔表达式经 JDBC 返回为数值 1/0（而非 java Boolean），需兼容 Boolean/Number/String。 */
+    private static boolean hasCode(Object value) {
+        if (value instanceof Boolean flag) return flag;
+        if (value instanceof Number number) return number.intValue() != 0;
+        return value != null && Boolean.parseBoolean(value.toString());
     }
 
     @PostMapping("/users/{userId}/edit-grant-code")
