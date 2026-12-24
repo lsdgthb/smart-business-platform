@@ -6,6 +6,7 @@ import SheetPageHeader from '@/components/business-sheet/SheetPageHeader.vue'
 import type { PasteValidationError, SheetCellKind, SheetCellUpdate, SheetClipboardColumn } from '@/components/business-sheet/useGridClipboard'
 import { registerUnsavedChangesGuard } from '@/app/router'
 import { useEditGrant } from '@/app/useEditGrant'
+import { useToast } from '@/app/toast'
 import { useSheetDraft, type SheetRow } from '@/stores/sheetDraft'
 import { useAuthStore } from '@/stores/auth'
 import ContractEditDialog from './ContractEditDialog.vue'
@@ -35,6 +36,7 @@ type ContractClipboardColumn = Omit<SheetClipboardColumn<ContractSheetItem>, 'fi
 
 const auth = useAuthStore()
 const emit = defineEmits<{ requestEdit: [] }>()
+const toast = useToast()
 const { state: grantState, hasActiveGrant } = useEditGrant()
 const sheet = ref<InstanceType<typeof BusinessSheet>>()
 const years = ref<FiscalYear[]>([])
@@ -42,7 +44,6 @@ const loading = ref(false)
 const sheetReady = ref(false)
 const saving = ref(false)
 const error = ref('')
-const saveMessage = ref('')
 const sourceLocationMessage = ref('')
 const sourceReturnTarget = ref(readIncidentReturnTarget())
 const saveConfirmed = ref(false)
@@ -396,7 +397,6 @@ function createContract(year: number, contractNumber: string, name: string, owne
 
 function clearSaveNotices(): void {
   error.value = ''
-  saveMessage.value = ''
   saveConfirmed.value = false
 }
 
@@ -417,7 +417,7 @@ async function addClause(id: string): Promise<void> {
   const row = gridRows.value.find((item) => item.sourceId === id && item.execution?.id === lines[0]!.id)
   if (!row) return
   const clearedFilters = await sheet.value?.revealRow(row.id, 'paymentClause')
-  if (clearedFilters) saveMessage.value = '已清除筛选并定位到新增支付条款。'
+  if (clearedFilters) toast.info('已清除筛选并定位到新增支付条款。')
   // Open the new clause's text cell in place instead of a dialog so the row behaves like every other cell.
   await sheet.value?.beginEdit(row.id, 'paymentClause')
 }
@@ -552,7 +552,6 @@ function applyUpdates(updates: ContractCellUpdate[]): void {
     error.value = '该单元格当前不可编辑。'
     return
   }
-  saveMessage.value = ''
   saveConfirmed.value = false
   rememberDictionaryLabels(updates)
   const result = draft.applyChanges(routed)
@@ -599,7 +598,6 @@ async function save(): Promise<void> {
   }
   saving.value = true
   error.value = ''
-  saveMessage.value = ''
   saveConfirmed.value = false
   const byYear = new Map<number, ContractSheetItem[]>()
   for (const item of draft.changedRows.value) {
@@ -637,6 +635,7 @@ async function save(): Promise<void> {
     }
     draft.finishSave(closedYears.length ? 'rejected' : 'success')
     saveConfirmed.value = closedYears.length === 0
+    if (closedYears.length === 0 && savedYears > 0) toast.success('合同变更已保存。')
   } catch (reason) {
     if (reason instanceof ContractApiProblemError) {
       if (reason.status === 409 && reason.problem.code === 'OPTIMISTIC_LOCK_CONFLICT') {
@@ -654,7 +653,7 @@ async function save(): Promise<void> {
       draft.finishSave('unknown')
     }
   } finally {
-    if (savedYears > 0 && savedYears < byYear.size) saveMessage.value = `已保存 ${savedYears} 个年度的变更，剩余草稿仍可处理。`
+    if (savedYears > 0 && savedYears < byYear.size) toast.info(`已保存 ${savedYears} 个年度的变更，剩余草稿仍可处理。`)
     if (closedYears.length) {
       const message = `${closedYears.join('、')} 年度已关闭，对应草稿已保留。`
       error.value = [error.value, message].filter(Boolean).join(' ')
@@ -716,7 +715,6 @@ onBeforeUnmount(() => {
       <div><dt>金额单位</dt><dd>元</dd></div>
     </dl>
     <p v-if="error" class="sheet-message is-error" role="alert">{{ error }}</p>
-    <p v-if="saveMessage" class="sheet-message" role="status">{{ saveMessage }}</p>
     <p v-if="sourceLocationMessage" class="sheet-message is-warning" role="status" data-testid="contract-source-location">{{ sourceLocationMessage }}</p>
     <p v-if="loading" class="sheet-message" role="status">正在读取合同台账。</p>
     <p v-if="sheetReady && years.some((year) => year.status === 'CLOSED')" class="sheet-message is-warning" role="status">已关闭年度的合同只能查看。</p>

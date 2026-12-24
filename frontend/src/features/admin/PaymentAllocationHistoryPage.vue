@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import type { ContractExecutionLine, ContractSheetItem } from '@/api/generated/types.gen'
 import { useEditGrant } from '@/app/useEditGrant'
+import { useToast } from '@/app/toast'
 import { fetchContractServerRows } from '@/features/contract/contractApi'
 import PaymentAllocationDrawer from '@/features/payment-allocation/PaymentAllocationDrawer.vue'
 import type { PaymentAllocationContext } from '@/features/payment-allocation/usePaymentAllocationDrawer'
@@ -15,12 +16,12 @@ type HistorySource = {
 
 const emit = defineEmits<{ requestEdit: [] }>()
 const auth = useAuthStore()
+const toast = useToast()
 const { hasActiveGrant } = useEditGrant()
 const contracts = ref<ContractSheetItem[]>([])
 const query = ref('')
 const loading = ref(false)
 const error = ref('')
-const message = ref('')
 const allocationContext = ref<PaymentAllocationContext | null>(null)
 
 const permissions = computed(() => new Set(auth.currentUser?.permissions ?? []))
@@ -82,7 +83,6 @@ onMounted(() => { void load() })
       <p v-if="!canWithdraw" class="sheet-message is-warning" role="status">当前账号仅可查询。撤回还需要预算编辑权限和有效编辑授权。</p>
       <p v-if="loading" class="sheet-message" role="status">正在读取历史支付分摊。</p>
       <p v-if="error" class="sheet-message is-error" role="alert">{{ error }}</p>
-      <p v-if="message" class="sheet-message" role="status">{{ message }}</p>
       <label class="history-search">搜索历史支付分摊
         <input v-model="query" type="search" aria-label="搜索历史支付分摊" placeholder="合同编号或名称">
       </label>
@@ -104,7 +104,7 @@ onMounted(() => { void load() })
     <PaymentAllocationDrawer v-if="allocationContext" :context="allocationContext" withdraw-only
       :can-edit="canWithdraw" :has-active-grant="hasActiveGrant"
       @close="allocationContext = null" @request-edit="emit('requestEdit')"
-      @saved="message = '历史支付分摊已撤回。'" />
+      @saved="toast.success('历史支付分摊已撤回。')" />
   </main>
 </template>
 

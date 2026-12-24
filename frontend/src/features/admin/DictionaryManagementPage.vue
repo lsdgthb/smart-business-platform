@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 
+import { useToast } from '@/app/toast'
 import { useAuthStore } from '@/stores/auth'
 
 interface DictionaryItem {
@@ -17,8 +18,8 @@ interface DictionaryItem {
 
 const props = withDefaults(defineProps<{ type?: string }>(), { type: 'BUDGET_CATEGORY' })
 const auth = useAuthStore()
+const toast = useToast()
 const items = ref<DictionaryItem[]>([])
-const error = ref('')
 const submitting = ref(false)
 const pendingWriteRetry = ref<{ content: string; key: string } | null>(null)
 const newLabel = ref('')
@@ -80,7 +81,6 @@ function replace(updated: DictionaryItem) {
 
 async function deactivate(item: DictionaryItem) {
   if (submitting.value || !item.active) return
-  error.value = ''
   submitting.value = true
   try {
     const response = await write(
@@ -88,12 +88,13 @@ async function deactivate(item: DictionaryItem) {
     )
     clearWriteRetry()
     if (!response.ok) {
-      error.value = '停用字典项未完成，请刷新后重试。'
+      toast.error('停用字典项未完成，请刷新后重试。')
       return
     }
     replace((await response.json()) as DictionaryItem)
+    toast.success('已停用该字典项。')
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : '停用字典项未完成。'
+    toast.error(reason instanceof Error ? reason.message : '停用字典项未完成。')
   } finally {
     submitting.value = false
   }
@@ -101,7 +102,6 @@ async function deactivate(item: DictionaryItem) {
 
 async function updateLabel(item: DictionaryItem) {
   if (submitting.value || !item.labelRaw.trim()) return
-  error.value = ''
   submitting.value = true
   try {
     const response = await write(
@@ -110,12 +110,13 @@ async function updateLabel(item: DictionaryItem) {
     )
     clearWriteRetry()
     if (!response.ok) {
-      error.value = '更新标签未完成，请刷新后重试。'
+      toast.error('更新标签未完成，请刷新后重试。')
       return
     }
     replace((await response.json()) as DictionaryItem)
+    toast.success('已更新名称。')
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : '更新标签未完成。'
+    toast.error(reason instanceof Error ? reason.message : '更新标签未完成。')
   } finally {
     submitting.value = false
   }
@@ -123,10 +124,9 @@ async function updateLabel(item: DictionaryItem) {
 
 async function createItem() {
   if (submitting.value || fixedDirectory.value || !newLabel.value.trim() || !/^\d{4}$/.test(newYear.value)) {
-    error.value = '请填写业务名称和四位生效年度。'
+    toast.error('请填写业务名称和四位生效年度。')
     return
   }
-  error.value = ''
   submitting.value = true
   try {
     const response = await write(`/api/v1/admin/dictionaries/${props.type}/items`, 'POST', {
@@ -137,14 +137,15 @@ async function createItem() {
     })
     clearWriteRetry()
     if (!response.ok) {
-      error.value = '新增字典项未完成。'
+      toast.error('新增字典项未完成。')
       return
     }
     replace((await response.json()) as DictionaryItem)
     newLabel.value = ''
     newYear.value = ''
+    toast.success('已新增字典项。')
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : '新增字典项未完成。'
+    toast.error(reason instanceof Error ? reason.message : '新增字典项未完成。')
   } finally {
     submitting.value = false
   }
@@ -158,7 +159,7 @@ function parentLabel(item: DictionaryItem): string {
 function loadForType() {
   if (!canManage.value) return
   void loadItems().catch((reason: unknown) => {
-    error.value = reason instanceof Error ? reason.message : '字典项暂时无法读取。'
+    toast.error(reason instanceof Error ? reason.message : '字典项暂时无法读取。')
   })
 }
 
@@ -176,7 +177,6 @@ watch(() => props.type, loadForType)
     </header>
 
     <p data-testid="history-note" class="history-note">{{ fixedDirectory ? '系统固定，不能修改。' : '停用项不能用于新建记录，但历史记录会继续显示其原始名称。' }}</p>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
 
     <form v-if="!fixedDirectory" class="new-item" @submit.prevent="createItem">
       <label>业务名称<input v-model="newLabel" maxlength="255" /></label>

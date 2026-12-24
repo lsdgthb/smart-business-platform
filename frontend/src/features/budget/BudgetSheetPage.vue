@@ -5,6 +5,7 @@ import type { BudgetProject, ContractOption } from '@/api/generated/types.gen'
 import { ownershipChoices } from '@/app/dataScopeOwnership'
 import { registerUnsavedChangesGuard } from '@/app/router'
 import { useEditGrant } from '@/app/useEditGrant'
+import { useToast } from '@/app/toast'
 import BusinessSheet from '@/components/business-sheet/BusinessSheet.vue'
 import SheetPageHeader from '@/components/business-sheet/SheetPageHeader.vue'
 import type { PasteValidationError, SheetClipboardColumn } from '@/components/business-sheet/useGridClipboard'
@@ -21,6 +22,7 @@ interface FiscalYear { year: number; status: 'OPEN' | 'CLOSED'; version: string 
 
 const auth = useAuthStore()
 const emit = defineEmits<{ requestEdit: []; manageYears: [] }>()
+const toast = useToast()
 const { state: grantState, hasActiveGrant } = useEditGrant()
 const sheet = ref<InstanceType<typeof BusinessSheet>>()
 const years = ref<FiscalYear[]>([])
@@ -321,6 +323,7 @@ async function save(): Promise<void> {
   try {
     const response = await saveBudgetDetailProjects(selectedYear.value, items, draft.baseline.value, key)
     draft.acceptSaved(response.items, items); draft.finishSave('success'); saveConfirmed.value = true; warnings.value = response.warnings
+    toast.success('预算变更已保存。')
   } catch (reason) {
     if (reason instanceof ApiProblemError) {
       if (reason.status === 409 && reason.problem.code === 'OPTIMISTIC_LOCK_CONFLICT') { await showConflict(reason); draft.finishSave('conflict') }

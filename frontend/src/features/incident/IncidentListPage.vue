@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { useEditGrant } from '@/app/useEditGrant'
+import { useToast } from '@/app/toast'
 import { ownershipChoices } from '@/app/dataScopeOwnership'
 import { useAuthStore } from '@/stores/auth'
 import { formatYuanAmount } from '@/utils/money'
@@ -19,6 +20,7 @@ import { fiscalYearStatusLabel, incidentSeverityLabel, incidentStatusLabel, inci
 const PAGE_SIZE = 20
 const emit = defineEmits<{ (event: 'request-edit'): void }>()
 const auth = useAuthStore()
+const toast = useToast()
 const { hasActiveGrant } = useEditGrant()
 const years = ref<FiscalYear[]>([])
 const selectedYear = ref(2026)
@@ -227,6 +229,7 @@ async function save(item: IncidentInput): Promise<void> {
     const index = incidents.value.findIndex((incident) => incident.id === saved.id)
     if (index >= 0) incidents.value.splice(index, 1, saved)
     else { incidents.value.unshift(saved); incidentTotal.value += 1 }
+    toast.success(creating ? '异常事项已创建。' : '异常事项已保存。')
     closeEditor()
   } catch (reason) {
     if (creating && reason instanceof IncidentApiProblemError && createEditor.value) createEditor.value.retry = null

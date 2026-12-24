@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import ImportPreviewDialog from './ImportPreviewDialog.vue'
 import type { ImportPreview } from './importTypes'
+import { useToast } from '@/app/toast'
 import { useAuthStore } from '@/stores/auth'
 import { uuid } from '@/utils/identifier'
 
@@ -11,13 +12,13 @@ type JobStatus = 'UPLOADED' | 'INVALID' | 'VALIDATED' | 'CONFIRMED'
 interface ImportJob { id: string; module: Module; year: number; status: JobStatus; rowCount: number; validRowCount: number; errorCount: number; errorSummary: string | null }
 
 const auth = useAuthStore()
+const toast = useToast()
 const module = ref<Module>('BUDGET')
 const year = ref(String(new Date().getFullYear()))
 const file = ref<File | null>(null)
 const job = ref<ImportJob | null>(null)
 const jobFileName = ref('')
 const preview = ref<ImportPreview | null>(null)
-const error = ref('')
 const working = ref(false)
 const confirmationKey = ref<string | null>(null)
 let poller: number | undefined
@@ -57,39 +58,44 @@ async function readJob(response: Response): Promise<ImportJob> {
 
 async function upload() {
   if (!canSubmit.value || !file.value || working.value) return
-  error.value = ''; working.value = true
+  working.value = true
   try {
     const form = new FormData(); form.append('file', file.value)
     confirmationKey.value = null
     job.value = await readJob(await write(`/api/v1/import-jobs?module=${module.value}&year=${year.value}`, form))
     jobFileName.value = file.value?.name ?? ''
-  } catch (reason) { error.value = reason instanceof Error ? reason.message : '文件上传未完成。' } finally { working.value = false }
+    toast.success('文件已上传，请运行预检。')
+  } catch (reason) { toast.error(reason instanceof Error ? reason.message : '文件上传未完成。') } finally { working.value = false }
 }
 
 async function validate() {
   if (!job.value || working.value || staleSelection.value) return
-  error.value = ''; working.value = true
-  try { job.value = await readJob(await write(`/api/v1/import-jobs/${job.value.id}/validate`)) } catch (reason) { error.value = reason instanceof Error ? reason.message : '预检未完成。' } finally { working.value = false }
+  working.value = true
+  try {
+    job.value = await readJob(await write(`/api/v1/import-jobs/${job.value.id}/validate`))
+    if (job.value.status === 'VALIDATED') toast.success('预检通过，可确认写入。')
+    else if (job.value.status === 'INVALID') toast.error('预检未通过，请查看错误报告。')
+  } catch (reason) { toast.error(reason instanceof Error ? reason.message : '预检未完成。') } finally { working.value = false }
 }
 
 async function openPreview() {
   if (!job.value) return
-  error.value = ''
   try {
     const response = await fetch(`/api/v1/import-jobs/${job.value.id}/preview`, { credentials: 'same-origin' })
     if (!response.ok) throw new Error('影响预览暂时无法读取。')
     preview.value = await response.json() as ImportPreview
-  } catch (reason) { error.value = reason instanceof Error ? reason.message : '影响预览暂时无法读取。' }
+  } catch (reason) { toast.error(reason instanceof Error ? reason.message : '影响预览暂时无法读取。') }
 }
 
 async function confirm() {
   if (!job.value || job.value.status !== 'VALIDATED' || working.value || staleSelection.value) return
-  error.value = ''; working.value = true
+  working.value = true
   try {
     const key = confirmationKey.value ?? uuid()
     confirmationKey.value = key
     job.value = await readJob(await write(`/api/v1/import-jobs/${job.value.id}/confirm`, undefined, { 'Idempotency-Key': key }))
-  } catch (reason) { error.value = reason instanceof Error ? reason.message : '确认导入未完成。' } finally { working.value = false }
+    toast.success('数据已写入。')
+  } catch (reason) { toast.error(reason instanceof Error ? reason.message : '确认导入未完成。') } finally { working.value = false }
 }
 
 async function refresh() {
@@ -121,7 +127,6 @@ onBeforeUnmount(() => { if (poller !== undefined) window.clearInterval(poller) }
         <button type="button" :disabled="!canSubmit || working" @click="upload">上传并创建任务</button>
       </div>
     </section>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <section v-if="job" class="task" aria-live="polite"><header><div><p class="task-label">当前任务</p><h2>{{ job.module === 'BUDGET' ? '年度预算' : '合同履约' }} / {{ job.year }}</h2></div><span :class="['badge', `status-${job.status.toLowerCase()}`]">{{ statusText[job.status] }}</span></header>
       <dl><div><dt>来源文件</dt><dd data-testid="task-file-name">{{ jobFileName || '—' }}</dd></div><div><dt>暂存行</dt><dd>{{ job.rowCount }}</dd></div><div><dt>可确认行</dt><dd>{{ job.validRowCount }}</dd></div><div><dt>问题行</dt><dd>{{ job.errorCount }}</dd></div></dl>
       <p v-if="staleSelection" class="task-error" role="alert">已改选文件「{{ file?.name }}」但尚未上传，下方预检/确认仍针对旧任务「{{ jobFileName }}」，请点「上传并创建任务」后再操作。</p>

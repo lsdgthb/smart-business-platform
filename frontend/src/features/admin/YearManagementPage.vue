@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import { useToast } from '@/app/toast'
 import { useAuthStore } from '@/stores/auth'
 
 interface FiscalYear {
@@ -21,9 +22,9 @@ interface ProblemResponse {
 }
 
 const auth = useAuthStore()
+const toast = useToast()
 const years = ref<FiscalYear[]>([])
 const newYear = ref('')
-const error = ref('')
 const closingIssues = ref<ClosingIssue[]>([])
 const closingIssueYear = ref<number | null>(null)
 const submitting = ref(false)
@@ -74,7 +75,6 @@ function clearWriteRetry() {
 
 async function runLifecycle(year: FiscalYear, action: 'close' | 'reopen') {
   if (submitting.value) return
-  error.value = ''
   closingIssues.value = []
   closingIssueYear.value = null
   submitting.value = true
@@ -84,6 +84,7 @@ async function runLifecycle(year: FiscalYear, action: 'close' | 'reopen') {
     if (response.ok) {
       const updated = (await response.json()) as FiscalYear
       years.value = years.value.map((item) => item.year === updated.year ? updated : item)
+      toast.success(action === 'close' ? `${updated.year} 年度已关闭。` : `${updated.year} 年度已重新打开。`)
       return
     }
     const problem = (await response.json().catch(() => null)) as ProblemResponse | null
@@ -92,9 +93,9 @@ async function runLifecycle(year: FiscalYear, action: 'close' | 'reopen') {
       closingIssueYear.value = year.year
       return
     }
-    error.value = '年度状态变更未完成。'
+    toast.error('年度状态变更未完成。')
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : '年度状态变更未完成。'
+    toast.error(reason instanceof Error ? reason.message : '年度状态变更未完成。')
   } finally {
     submitting.value = false
   }
@@ -116,24 +117,24 @@ function issueHref(issue: ClosingIssue): string | null {
 
 async function createYear() {
   if (submitting.value || !/^\d{4}$/.test(newYear.value)) {
-    error.value = '请输入四位年度。'
+    toast.error('请输入四位年度。')
     return
   }
-  error.value = ''
   closingIssues.value = []
   submitting.value = true
   try {
     const response = await write('/api/v1/admin/fiscal-years', { year: Number(newYear.value) })
     clearWriteRetry()
     if (!response.ok) {
-      error.value = '创建年度未完成。'
+      toast.error('创建年度未完成。')
       return
     }
     const created = (await response.json()) as FiscalYear
     years.value = [created, ...years.value]
     newYear.value = ''
+    toast.success(`${created.year} 年度已创建。`)
   } catch (reason) {
-    error.value = reason instanceof Error ? reason.message : '创建年度未完成。'
+    toast.error(reason instanceof Error ? reason.message : '创建年度未完成。')
   } finally {
     submitting.value = false
   }
@@ -142,7 +143,7 @@ async function createYear() {
 onMounted(() => {
   if (canManage.value) {
     void loadYears().catch((reason: unknown) => {
-      error.value = reason instanceof Error ? reason.message : '年度列表暂时无法读取。'
+      toast.error(reason instanceof Error ? reason.message : '年度列表暂时无法读取。')
     })
   }
 })
@@ -164,7 +165,6 @@ onMounted(() => {
       <button type="submit" :disabled="submitting">创建开放年度</button>
     </form>
 
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <section v-if="closingIssues.length" data-testid="closing-issues" class="issues" aria-live="polite">
       <h2>年度暂不能关闭</h2>
       <ul>

@@ -2,11 +2,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import type { ManagedUser, ReportPermission } from '@/api/generated/types.gen'
+import { useToast } from '@/app/toast'
 import { useAuthStore } from '@/stores/auth'
 import { createUser, deleteUser, listUsers, resetUserPassword, updateUser, UserManagementApiError } from './userManagementApi'
 
 const emit = defineEmits<{ requestEdit: [] }>()
 const auth = useAuthStore()
+const toast = useToast()
 const canManageUsers = computed(() => auth.currentUser?.permissions.includes('IAM_ADMIN') ?? false)
 const users = ref<ManagedUser[]>([])
 const keyword = ref('')
@@ -15,7 +17,6 @@ const pageSize = 20
 const total = ref(0)
 const hasNext = ref(false)
 const loading = ref(false)
-const error = ref('')
 const editorVisible = ref(false)
 const resetVisible = ref(false)
 const deleteVisible = ref(false)
@@ -40,14 +41,13 @@ const allEdit = computed(() => reports.filter((report) => report.editable)
 async function load(): Promise<void> {
   if (!canManageUsers.value || loading.value) return
   loading.value = true
-  error.value = ''
   try {
     const result = await listUsers(keyword.value.trim(), page.value, pageSize)
     users.value = result.items
     total.value = result.total
     hasNext.value = result.hasNext
   } catch {
-    error.value = '用户列表暂时无法读取。'
+    toast.error('用户列表暂时无法读取。')
   } finally {
     loading.value = false
   }
@@ -66,7 +66,6 @@ function openCreate(): void {
   editor.displayName = ''
   editor.permissions = new Set()
   clearPasswords()
-  error.value = ''
   editorVisible.value = true
 }
 
@@ -76,7 +75,6 @@ function openEdit(user: ManagedUser): void {
   editor.displayName = user.displayName
   editor.permissions = new Set(user.permissions)
   clearPasswords()
-  error.value = ''
   editorVisible.value = true
 }
 
@@ -113,19 +111,18 @@ function hasGrant(): boolean {
 
 function requireGrant(): boolean {
   if (hasGrant()) return true
-  error.value = '请先启用编辑权限。'
+  toast.error('请先启用编辑权限。')
   emit('requestEdit')
   return false
 }
 
 async function saveEditor(): Promise<void> {
-  error.value = ''
   if (!editor.displayName.trim() || (!editing.value && !editor.username.trim())) {
-    error.value = '请填写登录账号和用户姓名。'
+    toast.error('请填写登录账号和用户姓名。')
     return
   }
   if (![...editor.permissions].some((permission) => permission.endsWith('_VIEW'))) {
-    error.value = '请至少选择一项查看权限。'
+    toast.error('请至少选择一项查看权限。')
     return
   }
   if (!requireGrant()) return
@@ -135,23 +132,25 @@ async function saveEditor(): Promise<void> {
       await updateUser(selected.value.id, {
         displayName: editor.displayName.trim(), permissions: [...editor.permissions], version: selected.value.version,
       })
+      toast.success('用户已更新。')
     } else {
       if (!editor.password || editor.password !== editor.confirmPassword) {
-        error.value = '两次输入的密码不一致。'
+        toast.error('两次输入的密码不一致。')
         return
       }
       await createUser({
         username: editor.username.trim(), displayName: editor.displayName.trim(),
         password: editor.password, confirmPassword: editor.confirmPassword, permissions: [...editor.permissions],
       })
+      toast.success('用户已创建。')
     }
     closeEditor()
     page.value = 1
     loading.value = false
     await load()
   } catch (reason) {
-    error.value = reason instanceof UserManagementApiError && reason.code === 'USERNAME_EXISTS'
-      ? '登录账号已存在。' : '用户保存未完成。'
+    toast.error(reason instanceof UserManagementApiError && reason.code === 'USERNAME_EXISTS'
+      ? '登录账号已存在。' : '用户保存未完成。')
   } finally {
     loading.value = false
     clearPasswords()
@@ -167,7 +166,7 @@ function openReset(user: ManagedUser): void {
 async function submitReset(): Promise<void> {
   if (!selected.value || !requireGrant()) return
   if (!reset.password || reset.password !== reset.confirmPassword) {
-    error.value = '两次输入的密码不一致。'
+    toast.error('两次输入的密码不一致。')
     return
   }
   loading.value = true
@@ -175,12 +174,13 @@ async function submitReset(): Promise<void> {
     await resetUserPassword(selected.value.id, {
       password: reset.password, confirmPassword: reset.confirmPassword, version: selected.value.version,
     })
+    toast.success('密码已重置。')
     resetVisible.value = false
     selected.value = null
     loading.value = false
     await load()
   } catch {
-    error.value = '密码重置未完成。'
+    toast.error('密码重置未完成。')
   } finally {
     loading.value = false
     clearPasswords()
@@ -203,12 +203,13 @@ async function confirmDelete(): Promise<void> {
   loading.value = true
   try {
     await deleteUser(selected.value.id, selected.value.version)
+    toast.success('用户已删除。')
     deleteVisible.value = false
     selected.value = null
     loading.value = false
     await load()
   } catch {
-    error.value = '用户删除未完成。'
+    toast.error('用户删除未完成。')
   } finally {
     loading.value = false
   }
@@ -232,7 +233,6 @@ onMounted(() => { void load() })
       <label>登录账号或姓名<input v-model="keyword" maxlength="160" /></label>
       <button type="submit">查询</button><button type="button" class="secondary" @click="resetSearch">重置</button>
     </form>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="data-table-wrap">
       <table class="data-table" data-testid="user-table">
         <thead><tr><th>序号</th><th>登录账号</th><th class="col-grow">用户姓名</th><th>用户角色</th><th>操作</th></tr></thead>

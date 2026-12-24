@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import { useToast } from '@/app/toast'
 import { useAuthStore } from '@/stores/auth'
 
 interface UserPolicyView {
@@ -14,13 +15,12 @@ interface UserPolicyView {
 }
 
 const auth = useAuthStore()
+const toast = useToast()
 const canManage = computed(() => auth.currentUser?.permissions.includes('EDIT_GRANT_MANAGE') ?? false)
 
 const users = ref<UserPolicyView[]>([])
 const search = ref('')
 const loading = ref(false)
-const error = ref('')
-const status = ref('')
 
 // 生成授权码弹窗：点「生成授权码」后立即生成并展示，可在同一弹窗选择截止时间，一个「确定」按钮统一提交。
 const dialogOpen = ref(false)
@@ -32,14 +32,13 @@ const copied = ref(false)
 
 async function loadUsers(): Promise<void> {
   loading.value = true
-  error.value = ''
   try {
     const query = search.value.trim() ? `?search=${encodeURIComponent(search.value.trim())}` : ''
     const response = await fetch(`/api/v1/iam/edit-grant-policies${query}`, { credentials: 'same-origin' })
-    if (!response.ok) { error.value = '无法读取用户列表，请稍后重试。'; return }
+    if (!response.ok) { toast.error('无法读取用户列表，请稍后重试。'); return }
     users.value = (await response.json()) as UserPolicyView[]
   } catch {
-    error.value = '网络连接异常，请检查网络后重试。'
+    toast.error('网络连接异常，请检查网络后重试。')
   } finally {
     loading.value = false
   }
@@ -47,7 +46,7 @@ async function loadUsers(): Promise<void> {
 
 async function write(path: string, method: string, body?: object): Promise<Response | null> {
   const csrfResponse = await fetch('/api/v1/auth/csrf', { credentials: 'same-origin' })
-  if (!csrfResponse.ok) { error.value = '无法建立安全请求。'; return null }
+  if (!csrfResponse.ok) { toast.error('无法建立安全请求。'); return null }
   const csrf = (await csrfResponse.json()) as { token: string; headerName: string }
   try {
     return await fetch(path, {
@@ -56,7 +55,7 @@ async function write(path: string, method: string, body?: object): Promise<Respo
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
   } catch {
-    error.value = '网络连接异常，请检查网络后重试。'
+    toast.error('网络连接异常，请检查网络后重试。')
     return null
   }
 }
@@ -77,9 +76,8 @@ function formatDeadline(value: string | null): string {
 }
 
 async function generateCode(user: UserPolicyView): Promise<void> {
-  error.value = ''; status.value = ''
   const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-code`, 'POST')
-  if (!response?.ok) { error.value = '生成编辑授权码失败，请稍后重试。'; return }
+  if (!response?.ok) { toast.error('生成编辑授权码失败，请稍后重试。'); return }
   const payload = (await response.json()) as { code: string }
   dialogUser.value = user
   dialogCode.value = payload.code
@@ -93,20 +91,19 @@ async function generateCode(user: UserPolicyView): Promise<void> {
 async function confirmDialog(): Promise<void> {
   const user = dialogUser.value
   if (!user) return
-  error.value = ''; status.value = ''
   const raw = dialogDeadline.value.trim()
   let iso: string | null = null
   if (raw !== '') {
     const parsed = new Date(raw)
-    if (Number.isNaN(parsed.getTime())) { error.value = '截止时间格式不正确，请重新选择。'; return }
+    if (Number.isNaN(parsed.getTime())) { toast.error('截止时间格式不正确，请重新选择。'); return }
     iso = parsed.toISOString()
   }
   dialogBusy.value = true
   try {
     const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-policy`, 'PUT',
       { grantExpiresAt: iso })
-    if (!response?.ok) { error.value = '设置授权截止时间失败，请检查时间后重试。'; return }
-    status.value = `已为 ${user.displayName} 生成授权码并更新授权截止时间。`
+    if (!response?.ok) { toast.error('设置授权截止时间失败，请检查时间后重试。'); return }
+    toast.success(`已为 ${user.displayName} 生成授权码并更新授权截止时间。`)
     closeDialog()
     await loadUsers()
   } finally {
@@ -139,15 +136,14 @@ async function copyCode(): Promise<void> {
   let ok = false
   try { ok = document.execCommand('copy') } catch { ok = false }
   document.body.removeChild(field)
-  if (ok) copied.value = true
-  else error.value = '自动复制失败，请手动选中授权码复制。'
+  if (ok) { copied.value = true; toast.success('授权码已复制到剪贴板。') }
+  else toast.error('自动复制失败，请手动选中授权码复制。')
 }
 
 async function clearCode(user: UserPolicyView): Promise<void> {
-  error.value = ''; status.value = ''
   const response = await write(`/api/v1/iam/users/${user.userId}/edit-grant-code`, 'DELETE')
-  if (!response?.ok) { error.value = '清除编辑授权码失败，请稍后重试。'; return }
-  status.value = `已清除 ${user.displayName} 的编辑授权码，该用户将改用登录密码开启编辑。`
+  if (!response?.ok) { toast.error('清除编辑授权码失败，请稍后重试。'); return }
+  toast.success(`已清除 ${user.displayName} 的编辑授权码，该用户将改用登录密码开启编辑。`)
   await loadUsers()
 }
 
@@ -169,8 +165,6 @@ onMounted(() => { if (canManage.value) void loadUsers() })
       <button type="button" @click="loadUsers">搜索</button>
     </div>
 
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="status" role="status">{{ status }}</p>
     <p v-if="loading" role="status">正在加载用户。</p>
 
     <div v-else-if="users.length" class="data-table-wrap">
@@ -200,7 +194,7 @@ onMounted(() => { if (canManage.value) void loadUsers() })
         </tbody>
       </table>
     </div>
-    <p v-else-if="!loading && !error" role="status">没有匹配的用户。</p>
+    <p v-else-if="!loading && !users.length" role="status">没有匹配的用户。</p>
 
     <section v-if="dialogOpen && dialogUser" class="dialog-mask" role="dialog" aria-modal="true" aria-labelledby="grant-dialog-title"
       @keydown.esc="closeDialog">

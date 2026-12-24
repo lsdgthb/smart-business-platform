@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 
 import AppLayout from '@/app/AppLayout.vue'
+import ToastHost from '@/app/ToastHost.vue'
 import { createApplicationRouter } from '@/app/router'
 import { landingRoute } from '@/app/permission'
 import LoginPage from '@/features/auth/LoginPage.vue'
@@ -24,6 +25,7 @@ onBeforeUnmount(router.destroy)
 </script>
 
 <template>
+  <ToastHost />
   <LoginPage v-if="!auth.isAuthenticated" />
   <AppLayout v-else :router="router" />
 </template>
