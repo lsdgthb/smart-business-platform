@@ -54,7 +54,7 @@ public interface ContractMapper {
     Map<String, Object> findContractByNormalizedNumber(@Param("normalized") String normalized);
 
     @Select("SELECT id FROM contract_group_serial_guard WHERE id = 1 FOR UPDATE")
-    int lockGroupSerialAllocation();
+    Integer lockGroupSerialAllocation();
 
     @Select("SELECT group_serial FROM contract ORDER BY group_serial DESC LIMIT 1 FOR SHARE")
     Long currentMaximumGroupSerial();
