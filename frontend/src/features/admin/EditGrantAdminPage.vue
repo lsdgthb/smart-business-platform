@@ -173,31 +173,33 @@ onMounted(() => { if (canManage.value) void loadUsers() })
     <p v-if="status" role="status">{{ status }}</p>
     <p v-if="loading" role="status">正在加载用户。</p>
 
-    <table v-else-if="users.length">
-      <thead>
-        <tr><th>用户</th><th>状态</th><th>编辑授权码</th><th>授权截止时间</th><th>操作</th></tr>
-      </thead>
-      <tbody>
-        <tr v-for="user in users" :key="user.userId">
-          <td>
-            <strong>{{ user.displayName }}</strong>
-            <small>{{ user.username }}</small>
-          </td>
-          <td><span :class="{ disabled: user.status !== 'ACTIVE' }">{{ user.status === 'ACTIVE' ? '正常' : user.status }}</span></td>
-          <td>
-            <span :class="{ set: user.hasCode }">{{ user.hasCode ? '已设置' : '未设置' }}</span>
-            <small v-if="!user.hasCode">将使用登录密码开启编辑</small>
-          </td>
-          <td>
-            <span :class="{ expired: codeExpired(user) }">{{ codeExpired(user) ? `${formatDeadline(user.grantExpiresAt)}（已过期）` : formatDeadline(user.grantExpiresAt) }}</span>
-          </td>
-          <td class="actions">
-            <button type="button" @click="generateCode(user)">{{ user.hasCode ? '重新生成授权码' : '生成授权码' }}</button>
-            <button v-if="user.hasCode" type="button" class="muted" @click="clearCode(user)">清除授权码</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else-if="users.length" class="data-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>用户</th><th>状态</th><th>编辑授权码</th><th>授权截止时间</th><th>操作</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="user in users" :key="user.userId">
+            <td>
+              <strong>{{ user.displayName }}</strong>
+              <small>{{ user.username }}</small>
+            </td>
+            <td><span class="status-chip" :class="{ 'status-off': user.status !== 'ACTIVE' }">{{ user.status === 'ACTIVE' ? '正常' : user.status }}</span></td>
+            <td>
+              <span class="status-chip" :class="user.hasCode ? '' : 'status-off'">{{ user.hasCode ? '已设置' : '未设置' }}</span>
+              <small v-if="!user.hasCode">将使用登录密码开启编辑</small>
+            </td>
+            <td>
+              <span :class="{ expired: codeExpired(user) }">{{ codeExpired(user) ? `${formatDeadline(user.grantExpiresAt)}（已过期）` : formatDeadline(user.grantExpiresAt) }}</span>
+            </td>
+            <td class="actions">
+              <button type="button" class="primary" @click="generateCode(user)">{{ user.hasCode ? '重新生成授权码' : '生成授权码' }}</button>
+              <button v-if="user.hasCode" type="button" class="muted" @click="clearCode(user)">清除授权码</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p v-else-if="!loading && !error" role="status">没有匹配的用户。</p>
 
     <section v-if="dialogOpen && dialogUser" class="dialog-mask" role="dialog" aria-modal="true" aria-labelledby="grant-dialog-title"
@@ -235,20 +237,16 @@ onMounted(() => { if (canManage.value) void loadUsers() })
 .toolbar input { flex: 0 1 18rem; }
 input, button { font: inherit; }
 input { box-sizing: border-box; padding: .45rem .6rem; border: 1px solid var(--platform-line); border-radius: .35rem; }
-table { width: 100%; border-collapse: collapse; }
-th, td { border-bottom: 1px solid var(--platform-line); padding: .6rem .5rem; text-align: left; vertical-align: top; }
-th { color: #43536b; background: #f8fafc; font-size: .85rem; }
-td small { display: block; color: #6d7f92; font-size: .78rem; }
-.actions { display: grid; gap: .35rem; min-width: 14rem; }
+.data-table td small { display: block; margin-top: 2px; color: #6d7f92; font-size: .78rem; font-weight: 400; }
+.status-chip.status-off { background: #f2f4f8; color: var(--platform-muted); }
+.actions { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; min-width: 12rem; }
 button { border: 0; border-radius: .35rem; padding: .4rem .7rem; color: #fff; background: var(--platform-blue); cursor: pointer; }
 button.muted { color: var(--platform-ink); background: #e9edf3; }
 button.danger { color: #fff; background: var(--platform-danger); }
 button.primary { color: #fff; background: var(--platform-blue); }
 button:disabled { opacity: .6; cursor: wait; }
 button:focus-visible, input:focus-visible { outline: 3px solid #f1bd3e; outline-offset: 2px; }
-.set { color: #116d3d; font-weight: 700; }
 .expired { color: var(--platform-danger); }
-.disabled { color: #8b98a8; }
 .dialog-mask { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1.5rem; background: rgb(23 32 51 / 45%); }
 .dialog { display: grid; gap: .8rem; max-width: 30rem; width: 100%; padding: 1.4rem; border-radius: .6rem; background: #fff; box-shadow: 0 12px 40px rgb(23 32 51 / 25%); }
 .dialog h2 { font-size: 1.05rem; }

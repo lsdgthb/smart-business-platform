@@ -309,8 +309,8 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onPopState))
       <p v-if="incidentError" class="message error" role="alert">{{ incidentError }}</p>
       <p v-if="incidentLoading" data-testid="incident-loading" class="message" aria-live="polite">正在读取异常事项。</p>
       <p v-if="!incidentLoading && !incidentError && !incidents.length" data-testid="incident-empty" class="empty">当前筛选下暂无人工登记异常。</p>
-      <div v-if="incidents.length" class="table-wrap">
-        <table><thead><tr><th>发生日期</th><th>标题</th><th>状态</th><th>类型</th><th>严重度</th><th>预计影响</th><th>操作</th></tr></thead>
+      <div v-if="incidents.length" class="data-table-wrap">
+        <table class="data-table"><thead><tr><th>发生日期</th><th>标题</th><th>状态</th><th>类型</th><th>严重度</th><th>预计影响</th><th>操作</th></tr></thead>
           <tbody><tr v-for="incident in incidents" :key="incident.id">
             <td>{{ incident.occurredOn }}</td><td>{{ incident.title }}</td><td><span class="status-chip">{{ incidentStatusLabel(statusOptions, incident.statusCode) }}</span></td>
             <td>{{ incidentTypeLabel(typeOptions, incident.typeCode) }}</td><td>{{ incidentSeverityLabel(severityOptions, incident.severityCode) }}</td>
@@ -354,8 +354,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onPopState))
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }.filters label, .section-heading label { display: grid; gap: 3px; color: var(--platform-muted); font-size: 12px; font-weight: 700; }
 select { min-width: 128px; padding: 6px 8px; border: 1px solid #c8d1df; border-radius: 5px; background: #fff; color: var(--platform-ink); }.message, .rule-note { margin: 0; color: var(--platform-muted); font-size: 12px; }.message.warning { color: #755009; }.message.error { padding-left: 8px; border-left: 3px solid var(--platform-danger); color: #8f1d15; font-weight: 700; }
 .empty { padding: 28px 16px; border: 1px dashed #c8d1df; text-align: center; color: var(--platform-muted); }.empty h3, .empty p { margin: 0; }.empty p { margin-top: 4px; }
-.table-wrap { overflow-x: auto; border: 1px solid var(--platform-table-line); }table { width: 100%; border-collapse: collapse; }th, td { padding: 8px 10px; border: 1px solid var(--platform-table-line); text-align: left; white-space: nowrap; }th { background: #f7f9fc; color: #46556b; font-size: 12px; }
-.status-chip { display: inline-block; padding: 2px 7px; border-radius: 10px; background: #e9f1ff; color: #2457ad; font-size: 12px; }.actions { display: flex; gap: 8px; }.link-button { padding: 0; border: 0; background: transparent; color: var(--platform-blue); cursor: pointer; }.pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; color: var(--platform-muted); font-size: 12px; }
+.actions { display: flex; gap: 12px; align-items: center; }.pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; color: var(--platform-muted); font-size: 12px; }
 .warning-list { display: grid; gap: 8px; }.warning-card { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(360px, 2fr) auto; gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--platform-line); }.warning-card h3, .warning-card p { margin: 0; }.warning-card h3 { margin-block: 2px; font-size: 14px; }.warning-kind { color: #9a6700; font-size: 11px; font-weight: 700; }.warning-card dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }.warning-card dl div { padding-left: 10px; border-left: 1px solid var(--platform-line); }.warning-card dt { color: var(--platform-muted); font-size: 11px; }.warning-card dd { margin: 3px 0 0; font-weight: 700; }
 @media (max-width: 850px) { .incident-page { padding: 12px 8px; }.warning-card { grid-template-columns: 1fr; }.warning-card dl { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 520px) { .page-header, .section-heading { flex-direction: column; }.warning-card dl { grid-template-columns: 1fr; }.filters label, .filters select { width: 100%; } }

@@ -175,28 +175,34 @@ onMounted(() => {
       </ul>
     </section>
 
-    <table>
-      <thead><tr><th>年度</th><th>状态</th><th>操作</th></tr></thead>
-      <tbody>
-        <tr v-for="year in years" :key="year.year">
-          <td>{{ year.year }}</td><td>{{ statusLabel(year.status) }}</td>
-          <td>
-            <button
-              v-if="year.status === 'OPEN'"
-              :data-testid="`close-${year.year}`"
-              :disabled="submitting"
-              @click="runLifecycle(year, 'close')"
-            >关闭年度</button>
-            <button
-              v-else
-              :data-testid="`reopen-${year.year}`"
-              :disabled="submitting"
-              @click="runLifecycle(year, 'reopen')"
-            >重新打开</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead><tr><th>年度</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr v-for="year in years" :key="year.year">
+            <td>{{ year.year }}</td><td><span class="status-chip">{{ statusLabel(year.status) }}</span></td>
+            <td class="row-actions">
+              <button
+                v-if="year.status === 'OPEN'"
+                type="button"
+                class="link-button danger"
+                :data-testid="`close-${year.year}`"
+                :disabled="submitting"
+                @click="runLifecycle(year, 'close')"
+              >关闭年度</button>
+              <button
+                v-else
+                type="button"
+                class="link-button"
+                :data-testid="`reopen-${year.year}`"
+                :disabled="submitting"
+                @click="runLifecycle(year, 'reopen')"
+              >重新打开</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </main>
 </template>
 
@@ -210,8 +216,6 @@ label { display: grid; gap: 0.4rem; font-weight: 600; }
 input { min-width: 8rem; padding: 0.55rem; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; }
 button { border: 0; border-radius: var(--platform-radius-sm); padding: 0.6rem 0.8rem; background: var(--platform-blue); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 button:disabled { cursor: wait; opacity: 0.7; }
-table { width: 100%; border-collapse: collapse; background: #fff; }
-th, td { padding: 0.7rem; border: 1px solid var(--platform-line); text-align: left; }
 .error { margin: 0; color: var(--platform-danger); }
 .issues { border: 1px solid #f2d39a; border-radius: 0.5rem; padding: 1rem; background: #fff8eb; color: #6e4707; }
 .issues h2, .issues ul { margin: 0; }

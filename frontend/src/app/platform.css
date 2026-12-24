@@ -70,4 +70,26 @@ table th, table td { border: 1px solid var(--platform-table-line); }
 .sheet-stats > div { display: flex; align-items: baseline; gap: 7px; }
 .sheet-stats dd { margin: 0; color: var(--platform-ink); font-weight: 650; font-size: 14px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── 统一列表数据表 ──────────────────────────────────────────── */
+.data-table-wrap { overflow-x: auto; border: 1px solid var(--platform-table-line); border-radius: var(--platform-radius); background: var(--platform-card); }
+.data-table { width: 100%; min-width: 720px; border-collapse: separate; border-spacing: 0; color: var(--platform-ink); font-size: 13.5px; }
+.data-table th, .data-table td { padding: 11px 14px; border: 0; border-bottom: 1px solid var(--platform-table-line); text-align: left; vertical-align: middle; white-space: nowrap; }
+.data-table thead th { background: #f4f7fb; color: #46556b; font-size: 12.5px; font-weight: 650; letter-spacing: .01em; }
+.data-table thead th:first-child, .data-table tbody td:first-child { padding-left: 18px; }
+.data-table thead th:last-child, .data-table tbody td:last-child { padding-right: 18px; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr { transition: background .1s; }
+.data-table tbody tr:hover td { background: #f8fbff; }
+.data-table tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--platform-blue); }
+.data-table .numeric { font-variant-numeric: tabular-nums; text-align: right; }
+.data-table .row-actions { display: inline-flex; align-items: center; gap: 12px; }
+.data-table .row-actions button, .link-button { padding: 0; border: 0; background: transparent; color: var(--platform-blue); font: inherit; font-weight: 550; cursor: pointer; }
+.data-table .row-actions button:hover, .link-button:hover { color: #1a4daa; text-decoration: underline; text-underline-offset: 2px; }
+.data-table .row-actions button.danger, .link-button.danger { color: var(--platform-danger); }
+.data-table .row-actions button.danger:hover, .link-button.danger:hover { color: #8f1d15; }
+.data-table .cell-muted, .data-table td.empty { color: var(--platform-muted); font-weight: 400; }
+.data-table td.empty { padding: 28px 14px; text-align: center; white-space: normal; }
+.data-table .status-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--platform-tint); color: #2457ad; font-size: 12px; font-weight: 600; }
+@media (max-width: 850px) { .data-table { min-width: 620px; font-size: 13px; } .data-table th, .data-table td { padding: 9px 11px; } }
 @media (max-width: 850px) { .sheet-page { padding: 12px 10px; } :root { font-size: 13px; } }

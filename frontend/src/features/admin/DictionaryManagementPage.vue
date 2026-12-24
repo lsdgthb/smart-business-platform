@@ -184,27 +184,30 @@ watch(() => props.type, loadForType)
       <button type="submit" :disabled="submitting">新增业务选项</button>
     </form>
 
-    <table>
-      <thead><tr><th>业务名称</th><th>上级分类</th><th>有效年度</th><th>状态</th><th v-if="!fixedDirectory">操作</th></tr></thead>
-      <tbody>
-        <tr v-for="item in items" :key="item.code" :data-testid="`item-${item.code}`">
-          <td><span v-if="fixedDirectory">{{ item.labelRaw }}</span><input v-else v-model="item.labelRaw" :disabled="submitting" :aria-label="`${item.labelRaw} 名称`" /></td>
-          <td>{{ parentLabel(item) }}</td>
-          <td>{{ item.effectiveFromYear }}–{{ item.effectiveToYear ?? '长期' }}</td>
-          <td>{{ item.active ? '启用' : '已停用' }}</td>
-          <td v-if="!fixedDirectory" class="actions">
-            <button type="button" :disabled="submitting" @click="updateLabel(item)">保存名称</button>
-            <button
-              v-if="item.active"
-              type="button"
-              :data-testid="`deactivate-${item.code}`"
-              :disabled="submitting"
-              @click="deactivate(item)"
-            >停用</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="data-table-wrap">
+      <table class="data-table">
+        <thead><tr><th>业务名称</th><th>上级分类</th><th>有效年度</th><th>状态</th><th v-if="!fixedDirectory">操作</th></tr></thead>
+        <tbody>
+          <tr v-for="item in items" :key="item.code" :data-testid="`item-${item.code}`">
+            <td><span v-if="fixedDirectory">{{ item.labelRaw }}</span><input v-else v-model="item.labelRaw" :disabled="submitting" :aria-label="`${item.labelRaw} 名称`" /></td>
+            <td>{{ parentLabel(item) }}</td>
+            <td>{{ item.effectiveFromYear }}–{{ item.effectiveToYear ?? '长期' }}</td>
+            <td><span class="status-chip" :class="item.active ? '' : 'status-off'">{{ item.active ? '启用' : '已停用' }}</span></td>
+            <td v-if="!fixedDirectory" class="row-actions">
+              <button type="button" class="link-button" :disabled="submitting" @click="updateLabel(item)">保存名称</button>
+              <button
+                v-if="item.active"
+                type="button"
+                class="link-button danger"
+                :data-testid="`deactivate-${item.code}`"
+                :disabled="submitting"
+                @click="deactivate(item)"
+              >停用</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </main>
 </template>
 
@@ -217,12 +220,11 @@ header { display: grid; gap: 0.4rem; }
 .new-item { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 0.75rem; }
 label { display: grid; gap: 0.4rem; font-weight: 600; }
 input { min-width: 0; padding: 0.55rem; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; }
-button { border: 0; border-radius: var(--platform-radius-sm); padding: 0.55rem 0.7rem; background: var(--platform-blue); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-button:disabled { cursor: wait; opacity: 0.7; }
-table { width: 100%; border-collapse: collapse; background: #fff; }
-th, td { padding: 0.65rem; border: 1px solid var(--platform-line); text-align: left; vertical-align: middle; }
-td input { width: 100%; }
-.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.new-item > button { border: 0; border-radius: var(--platform-radius-sm); padding: 0.55rem 0.9rem; background: var(--platform-blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.new-item > button:disabled { cursor: wait; opacity: 0.7; }
+.data-table td input { min-height: 32px; padding: 5px 8px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; width: 100%; }
+.data-table td input:disabled { background: #f8fafc; color: var(--platform-muted); }
+.status-chip.status-off { background: #f2f4f8; color: var(--platform-muted); }
 .error { margin: 0; color: var(--platform-danger); }
-@media (max-width: 760px) { .new-item { grid-template-columns: 1fr; } table { display: block; overflow-x: auto; } }
+@media (max-width: 760px) { .new-item { grid-template-columns: 1fr; } }
 </style>

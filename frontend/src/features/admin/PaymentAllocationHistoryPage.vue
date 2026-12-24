@@ -86,14 +86,14 @@ onMounted(() => { void load() })
       <label class="history-search">搜索历史支付分摊
         <input v-model="query" type="search" aria-label="搜索历史支付分摊" placeholder="合同编号或名称">
       </label>
-      <div class="history-table-wrap">
-        <table>
+      <div class="data-table-wrap">
+        <table class="data-table">
           <thead><tr><th scope="col">合同年度</th><th scope="col">合同编号</th><th scope="col">合同名称</th><th scope="col">支付日期</th><th scope="col">实际支付</th><th scope="col">操作</th></tr></thead>
           <tbody>
             <tr v-for="source in filteredSources" :key="source.line.id">
               <td>{{ source.contract.year }}</td><td>{{ source.contract.contractNumber }}</td><td>{{ source.contract.name }}</td>
-              <td>{{ source.line.actualPaymentDate ?? '—' }}</td><td class="money">{{ money(source.line.paymentAmountCents) }}</td>
-              <td><button type="button" class="platform-button" :data-testid="`history-allocation-open-${source.line.id}`" @click="openHistory(source)">查看／撤回</button></td>
+              <td>{{ source.line.actualPaymentDate ?? '—' }}</td><td class="numeric">{{ money(source.line.paymentAmountCents) }}</td>
+              <td class="row-actions"><button type="button" class="link-button" :data-testid="`history-allocation-open-${source.line.id}`" @click="openHistory(source)">查看／撤回</button></td>
             </tr>
           </tbody>
         </table>
@@ -115,10 +115,5 @@ onMounted(() => { void load() })
 .eyebrow { color: var(--platform-blue); font-size: .75rem; font-weight: 700; }
 .history-search { display: grid; gap: .35rem; max-width: 24rem; font-weight: 700; }
 .history-search input { padding: .55rem .7rem; border: 1px solid var(--platform-line); border-radius: .35rem; font: inherit; }
-.history-table-wrap { overflow-x: auto; border: 1px solid var(--platform-table-line); }
-table { width: 100%; min-width: 48rem; border-collapse: collapse; background: #fff; }
-th, td { padding: .65rem .75rem; border: 1px solid var(--platform-table-line); text-align: left; }
-th { background: #f8fafc; }
-.money { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) { .history-page { padding: 1rem; } }
 </style>

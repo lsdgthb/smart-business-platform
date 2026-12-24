@@ -233,19 +233,19 @@ onMounted(() => { void load() })
       <button type="submit">查询</button><button type="button" class="secondary" @click="resetSearch">重置</button>
     </form>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <div class="table-wrap">
-      <table data-testid="user-table">
+    <div class="data-table-wrap">
+      <table class="data-table" data-testid="user-table">
         <thead><tr><th>序号</th><th>登录账号</th><th>用户姓名</th><th>用户角色</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="(user, index) in users" :key="user.id">
             <td>{{ (page - 1) * pageSize + index + 1 }}</td><td>{{ user.username }}</td><td>{{ user.displayName }}</td><td>{{ user.role }}</td>
-            <td class="actions">
+            <td class="row-actions">
               <template v-if="user.manageable">
-                <button type="button" class="link" :data-testid="`edit-user-${user.username}`" @click="openEdit(user)">编辑</button>
-                <button type="button" class="link" :data-testid="`reset-user-${user.username}`" @click="openReset(user)">重置密码</button>
-                <button type="button" class="link danger" :data-testid="`delete-user-${user.username}`" @click="openDelete(user)">删除</button>
+                <button type="button" class="link-button" :data-testid="`edit-user-${user.username}`" @click="openEdit(user)">编辑</button>
+                <button type="button" class="link-button" :data-testid="`reset-user-${user.username}`" @click="openReset(user)">重置密码</button>
+                <button type="button" class="link-button danger" :data-testid="`delete-user-${user.username}`" @click="openDelete(user)">删除</button>
               </template>
-              <span v-else class="muted">不可修改</span>
+              <span v-else class="cell-muted">不可修改</span>
             </td>
           </tr>
           <tr v-if="!loading && users.length === 0"><td colspan="5" class="empty">暂无用户</td></tr>
@@ -289,7 +289,7 @@ onMounted(() => { void load() })
 .search-bar { gap: 10px; padding: 14px; border: 1px solid var(--platform-line); background: #fff; }.search-bar label { display: flex; align-items: center; gap: 8px; }
 label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }input, .readonly-field { min-height: 34px; padding: 6px 9px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; }.readonly-field { box-sizing: border-box; background: #f8fafc; color: var(--platform-muted); font-weight: 400; }
 button { min-height: 34px; padding: 6px 14px; border: 1px solid var(--platform-blue); border-radius: var(--platform-radius-sm); background: var(--platform-blue); color: #fff; cursor: pointer; font: inherit; }button:disabled { cursor: not-allowed; opacity: .5; }.secondary { border-color: var(--platform-line); background: #fff; color: #26364d; }
-.table-wrap { overflow: auto; }table { width: 100%; border-collapse: collapse; background: #fff; }th, td { padding: 10px 12px; border: 1px solid #c8cdd5; text-align: left; }th { background: #f8fafc; font-weight: 700; }.actions { gap: 12px; }.link { min-height: auto; padding: 0; border: 0; background: transparent; color: var(--platform-blue); }.danger { color: var(--platform-danger); }.muted, .empty { color: var(--platform-muted); }.empty { text-align: center; }
+.permission-matrix th, .permission-matrix td { padding: 9px 10px; border: 1px solid var(--platform-table-line); text-align: left; }.permission-matrix th { background: #f8fafc; font-weight: 700; }.link { min-height: auto; }
 .pager { justify-content: flex-end; gap: 10px; }.error { color: var(--platform-danger); }
 .dialog-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgb(14 24 42 / 42%); }.dialog { display: grid; gap: 13px; width: min(680px, 94vw); max-height: 90vh; overflow: auto; padding: 22px; border: 1px solid var(--platform-line); border-radius: 6px; background: #fff; box-shadow: 0 12px 36px rgb(0 0 0 / 20%); }.dialog.compact { width: min(460px, 94vw); }.dialog-actions { justify-content: flex-end; gap: 10px; }.permission-matrix { margin: 0; padding: 12px; border: 1px solid #c8cdd5; }.permission-matrix legend { padding: 0 6px; font-weight: 700; }.permission-matrix input { min-height: auto; }.permission-matrix th:not(:first-child), .permission-matrix td:not(:first-child) { width: 90px; text-align: center; }.danger-button { border-color: var(--platform-danger); background: var(--platform-danger); }
 @media (max-width: 760px) { .management-page { padding: 14px; }.search-bar { align-items: stretch; flex-direction: column; }.search-bar label { align-items: stretch; flex-direction: column; }.actions { align-items: flex-start; flex-direction: column; } }
