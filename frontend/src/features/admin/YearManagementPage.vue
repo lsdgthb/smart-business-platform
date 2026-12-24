@@ -207,15 +207,17 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.management-page { display: grid; gap: 1rem; max-width: 72rem; margin: 0 auto; padding: 2rem; color: var(--platform-ink); }
+.management-page { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
 header p, h1 { margin: 0; }
-header { display: grid; gap: 0.4rem; }
-.eyebrow { color: var(--platform-blue); font-size: 0.875rem; font-weight: 700; }
-.create-year { display: flex; align-items: end; gap: 0.75rem; }
-label { display: grid; gap: 0.4rem; font-weight: 600; }
-input { min-width: 8rem; padding: 0.55rem; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; }
-button { border: 0; border-radius: var(--platform-radius-sm); padding: 0.6rem 0.8rem; background: var(--platform-blue); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-button:disabled { cursor: wait; opacity: 0.7; }
+header { display: grid; gap: 0.5rem; }
+header h1 { font-size: 24px; font-weight: 700; }
+header p { color: var(--platform-muted); font-size: 14px; }
+.eyebrow { color: var(--platform-blue); font-size: 13px; font-weight: 700; }
+.create-year { display: flex; align-items: end; gap: 12px; }
+label { display: grid; gap: 6px; font-weight: 600; font-size: 13px; }
+input { min-width: 8rem; min-height: 36px; padding: 6px 10px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; }
+.create-year > button { min-height: 36px; border: 1px solid var(--platform-blue); border-radius: var(--platform-radius-sm); padding: 6px 16px; background: var(--platform-blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.create-year > button:disabled { cursor: wait; opacity: 0.7; }
 .error { margin: 0; color: var(--platform-danger); }
 .issues { border: 1px solid #f2d39a; border-radius: 0.5rem; padding: 1rem; background: #fff8eb; color: #6e4707; }
 .issues h2, .issues ul { margin: 0; }

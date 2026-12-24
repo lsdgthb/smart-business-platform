@@ -109,11 +109,12 @@ onMounted(() => { void load() })
 </template>
 
 <style scoped>
-.history-page { display: grid; gap: 1rem; padding: 2rem; color: var(--platform-ink); }
+.history-page { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
 .history-page header h1, .history-page header p { margin: 0; }
-.history-page header div { display: grid; gap: .35rem; }
-.eyebrow { color: var(--platform-blue); font-size: .75rem; font-weight: 700; }
-.history-search { display: grid; gap: .35rem; max-width: 24rem; font-weight: 700; }
-.history-search input { padding: .55rem .7rem; border: 1px solid var(--platform-line); border-radius: .35rem; font: inherit; }
+.history-page header h1 { font-size: 24px; font-weight: 700; }
+.history-page header div { display: grid; gap: .5rem; }
+.eyebrow { color: var(--platform-blue); font-size: 13px; font-weight: 700; }
+.history-search { display: grid; gap: 6px; max-width: 24rem; font-weight: 600; font-size: 13px; }
+.history-search input { min-height: 36px; padding: 6px 10px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; }
 @media (max-width: 640px) { .history-page { padding: 1rem; } }
 </style>

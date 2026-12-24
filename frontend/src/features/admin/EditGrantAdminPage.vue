@@ -229,18 +229,19 @@ onMounted(() => { if (canManage.value) void loadUsers() })
 </template>
 
 <style scoped>
-.edit-grant-admin { display: grid; gap: 1rem; max-width: 78rem; margin: 0 auto; padding: 2rem; color: var(--platform-ink); }
+.edit-grant-admin { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
 .eyebrow, h1, h2, p { margin: 0; }
-.eyebrow { color: var(--platform-blue); font-size: .875rem; font-weight: 700; }
-.intro { color: var(--platform-muted); }
-.toolbar { display: flex; gap: .5rem; }
+h1 { font-size: 24px; font-weight: 700; }
+.eyebrow { color: var(--platform-blue); font-size: 13px; font-weight: 700; }
+.intro { color: var(--platform-muted); font-size: 14px; }
+.toolbar { display: flex; gap: 12px; }
 .toolbar input { flex: 0 1 18rem; }
 input, button { font: inherit; }
-input { box-sizing: border-box; padding: .45rem .6rem; border: 1px solid var(--platform-line); border-radius: .35rem; }
+input { box-sizing: border-box; min-height: 36px; padding: 6px 10px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); }
 .data-table td small { display: block; margin-top: 2px; color: #6d7f92; font-size: .78rem; font-weight: 400; }
 .status-chip.status-off { background: #f2f4f8; color: var(--platform-muted); }
 .actions { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; min-width: 12rem; }
-button { border: 0; border-radius: .35rem; padding: .4rem .7rem; color: #fff; background: var(--platform-blue); cursor: pointer; }
+button { min-height: 36px; border: 0; border-radius: var(--platform-radius-sm); padding: 6px 14px; color: #fff; background: var(--platform-blue); font-weight: 600; cursor: pointer; }
 button.muted { color: var(--platform-ink); background: #e9edf3; }
 button.danger { color: #fff; background: var(--platform-danger); }
 button.primary { color: #fff; background: var(--platform-blue); }

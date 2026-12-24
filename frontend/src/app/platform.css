@@ -35,21 +35,31 @@ table th, table td { border: 1px solid var(--platform-table-line); }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
-  padding: 6px 12px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 16px;
   border: 1px solid #d0dced;
   border-radius: var(--platform-radius-sm);
   background: #fff;
   color: #344d6e;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: background .12s, color .12s;
+  transition: background .12s, color .12s, border-color .12s;
 }
-.platform-button:hover:not(:disabled) { color: var(--platform-blue); background: #eff4fc; }
-.platform-button.primary { background: var(--platform-blue); border-color: var(--platform-blue); color: #fff; }
+.platform-button:hover:not(:disabled) { color: var(--platform-blue); border-color: #b9cdec; background: var(--platform-tint); }
+.platform-button.primary { min-height: 40px; padding: 8px 18px; background: var(--platform-blue); border-color: var(--platform-blue); color: #fff; }
 .platform-button.primary:hover:not(:disabled) { background: #1a4daa; color: #fff; }
 .platform-button:disabled { opacity: .6; cursor: not-allowed; }
+
+/* ── 统一页面骨架（对齐受控导入页比例） ─────────────────────── */
+.page { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.page-head h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: .01em; }
+.page-head .sub { margin: 6px 0 0; color: var(--platform-muted); font-size: 14px; }
+.eyebrow { color: var(--platform-blue); font-size: 13px; font-weight: 700; margin: 0 0 4px; }
+.page-card { padding: 24px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius); background: var(--platform-card); box-shadow: var(--platform-shadow); }
+.page-control { min-height: 36px; padding: 6px 10px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); background: #fff; color: var(--platform-ink); font: inherit; }
 .sheet-page { display: grid; gap: 12px; min-width: 0; padding: 20px 22px; }
 .sheet-page p { margin-block: 0; }
 .sheet-message { color: var(--platform-muted); font-size: 13px; }

@@ -212,14 +212,16 @@ watch(() => props.type, loadForType)
 </template>
 
 <style scoped>
-.management-page { display: grid; gap: 1rem; max-width: 82rem; margin: 0 auto; padding: 2rem; color: var(--platform-ink); }
+.management-page { display: grid; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 44px; color: var(--platform-ink); }
 header p, h1 { margin: 0; }
-header { display: grid; gap: 0.4rem; }
-.eyebrow { color: var(--platform-blue); font-size: 0.875rem; font-weight: 700; }
-.history-note { margin: 0; border-left: 0.25rem solid var(--platform-blue); padding: 0.65rem 0.8rem; background: #eef3ff; }
-.new-item { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 0.75rem; }
-label { display: grid; gap: 0.4rem; font-weight: 600; }
-input { min-width: 0; padding: 0.55rem; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; }
+header { display: grid; gap: 0.5rem; }
+header h1 { font-size: 24px; font-weight: 700; }
+header p { color: var(--platform-muted); font-size: 14px; }
+.eyebrow { color: var(--platform-blue); font-size: 13px; font-weight: 700; }
+.history-note { margin: 0; border-left: 0.25rem solid var(--platform-blue); padding: 0.75rem 1rem; background: #eef3ff; border-radius: 0 var(--platform-radius-sm) var(--platform-radius-sm) 0; }
+.new-item { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 12px; }
+label { display: grid; gap: 6px; font-weight: 600; font-size: 13px; }
+input { min-width: 0; min-height: 36px; padding: 6px 10px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; }
 .new-item > button { border: 0; border-radius: var(--platform-radius-sm); padding: 0.55rem 0.9rem; background: var(--platform-blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 .new-item > button:disabled { cursor: wait; opacity: 0.7; }
 .data-table td input { min-height: 32px; padding: 5px 8px; border: 1px solid var(--platform-line); border-radius: var(--platform-radius-sm); font: inherit; width: 100%; }
