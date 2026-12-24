@@ -642,22 +642,19 @@ async function save(): Promise<void> {
         await showConflict(reason, savingYear)
         draft.finishSave('conflict')
       } else if (reason.status >= 500) {
-        error.value = '暂时无法确认保存结果，剩余草稿已保留，可重试保存。'
+        toast.error('暂时无法确认保存结果，剩余草稿已保留，可重试保存。')
         draft.finishSave('unknown')
       } else {
-        error.value = reason.message
+        toast.error(reason.message)
         draft.finishSave('rejected')
       }
     } else {
-      error.value = reason instanceof Error ? reason.message : '保存连接中断，可重试保存。'
+      toast.error(reason instanceof Error ? reason.message : '保存连接中断，可重试保存。')
       draft.finishSave('unknown')
     }
   } finally {
     if (savedYears > 0 && savedYears < byYear.size) toast.info(`已保存 ${savedYears} 个年度的变更，剩余草稿仍可处理。`)
-    if (closedYears.length) {
-      const message = `${closedYears.join('、')} 年度已关闭，对应草稿已保留。`
-      error.value = [error.value, message].filter(Boolean).join(' ')
-    }
+    if (closedYears.length) toast.error(`${closedYears.join('、')} 年度已关闭，对应草稿已保留。`)
     saving.value = false
   }
 }

@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import BusinessSheet from '@/components/business-sheet/BusinessSheet.vue'
+import { useToast } from '@/app/toast'
 import ContractEditDialog from './ContractEditDialog.vue'
 import ContractSheetPage from './ContractSheetPage.vue'
 import { contractColumnDefs, contractValueFilter } from './contractColumns'
@@ -96,6 +97,7 @@ function renderActionCell(wrapper: ReturnType<typeof mount>, rowIndex: number): 
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
+  useToast().clear()
   vi.restoreAllMocks()
   window.history.replaceState({}, '', '/contract')
 })
@@ -447,7 +449,7 @@ describe('ContractSheetPage', () => {
     expect(fetch.mock.calls.map(([path]) => path).filter((path) => path.endsWith('/clause-batch-save'))).toEqual([
       '/api/v1/contract-years/2026/sheet/clause-batch-save', '/api/v1/contract-years/2027/sheet/clause-batch-save',
     ])
-    expect(wrapper.get('[role="alert"]').text()).toContain('2026 年度已关闭')
+    expect(useToast().items.some((item) => item.text.includes('2026 年度已关闭'))).toBe(true)
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('1 条记录')
     expect(sheet.props('rows')).toEqual(expect.arrayContaining([
       expect.objectContaining({ year: 2026, rowEditable: false, counterparty: '2026 新厂商' }),
@@ -564,7 +566,7 @@ describe('ContractSheetPage', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="conflict-drawer"]').exists()).toBe(false)
-    expect(wrapper.get('[role="alert"]').text()).toContain('请求键已绑定其他请求')
+    expect(useToast().items.some((item) => item.text.includes('请求键已绑定其他请求'))).toBe(true)
   })
 
   it('跨越第 101 个合同根的同一次粘贴不会部分写入草稿，并保留已有 99 行草稿', async () => {

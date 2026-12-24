@@ -1,5 +1,6 @@
 import { readonly, shallowRef, type ShallowRef } from 'vue'
 
+import { useConfirm } from './confirm'
 import { applicationRoutes, routeForId, type ApplicationRoute, type ApplicationRouteId } from './permission'
 
 export interface ApplicationError {
@@ -17,8 +18,9 @@ function routeForPath(path: string): ApplicationRoute {
   return applicationRoutes.find((route) => route.path === path) ?? defaultRoute
 }
 
-function confirmDraftDiscard(): boolean {
-  return !unsavedChanges?.() || window.confirm(draftLeaveMessage)
+async function confirmDraftDiscard(): Promise<boolean> {
+  if (!unsavedChanges?.()) return true
+  return useConfirm().ask(draftLeaveMessage, { title: '有未保存的草稿', confirmText: '放弃草稿并离开', cancelText: '留在当前页', tone: 'danger' })
 }
 
 /**
@@ -59,8 +61,8 @@ export function clearApplicationError(): void {
 
 export interface ApplicationRouter {
   currentRoute: Readonly<ShallowRef<ApplicationRoute>>
-  navigate: (id: ApplicationRouteId) => boolean
-  replace: (id: ApplicationRouteId) => boolean
+  navigate: (id: ApplicationRouteId) => Promise<boolean>
+  replace: (id: ApplicationRouteId) => Promise<boolean>
   destroy: () => void
 }
 
@@ -68,10 +70,10 @@ export function createApplicationRouter(): ApplicationRouter {
   const currentRoute = shallowRef(routeForPath(window.location.pathname))
   let currentPath = currentRoute.value.path
 
-  function change(id: ApplicationRouteId, replace: boolean): boolean {
+  async function change(id: ApplicationRouteId, replace: boolean): Promise<boolean> {
     const next = routeForId(id)
     if (next.path === currentPath) return true
-    if (!confirmDraftDiscard()) return false
+    if (!await confirmDraftDiscard()) return false
     if (replace) window.history.replaceState({}, '', next.path)
     else window.history.pushState({}, '', next.path)
     currentPath = next.path
@@ -80,10 +82,10 @@ export function createApplicationRouter(): ApplicationRouter {
     return true
   }
 
-  function onPopState(): void {
+  async function onPopState(): Promise<void> {
     const next = routeForPath(window.location.pathname)
     if (next.path === currentPath) return
-    if (!confirmDraftDiscard()) {
+    if (!await confirmDraftDiscard()) {
       window.history.pushState({}, '', currentPath)
       return
     }

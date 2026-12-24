@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { BudgetProject, ContractOption } from '@/api/generated/types.gen'
 import BusinessSheet from '@/components/business-sheet/BusinessSheet.vue'
+import { useToast } from '@/app/toast'
 import { useAuthStore } from '@/stores/auth'
 import BudgetContractSelectDialog from './BudgetContractSelectDialog.vue'
 import BudgetSheetPage from './BudgetSheetPage.vue'
@@ -95,6 +96,7 @@ async function mountPage(fetch: ReturnType<typeof vi.fn>, items: BudgetProject[]
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
+  useToast().clear()
   vi.restoreAllMocks()
   window.history.replaceState({}, '', '/budget')
 })
@@ -166,7 +168,7 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     await wrapper.get('[data-testid="sheet-save"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('请联系平台管理员在“历史支付分摊”中撤回有效记录')
+    expect(useToast().items.some((item) => item.text.includes('请联系平台管理员在“历史支付分摊”中撤回有效记录'))).toBe(true)
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('未保存')
     expect(wrapper.text()).not.toContain('The request violates a business rule')
   })
@@ -313,7 +315,7 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     await wrapper.get('[data-testid="sheet-save"]').trigger('click')
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('暂时无法确认保存结果，草稿已保留')
+    expect(useToast().items.some((item) => item.text.includes('暂时无法确认保存结果，草稿已保留'))).toBe(true)
     expect(wrapper.get('[data-testid="sheet-dirty"]').text()).toContain('未保存')
     const firstSave = fetch.mock.calls.find(([path]) => path === '/api/v1/budget-years/2026/projects/detail-batch-save')!
     const firstKey = (firstSave[1].headers as Record<string, string>)['Idempotency-Key']

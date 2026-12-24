@@ -327,14 +327,14 @@ async function save(): Promise<void> {
   } catch (reason) {
     if (reason instanceof ApiProblemError) {
       if (reason.status === 409 && reason.problem.code === 'OPTIMISTIC_LOCK_CONFLICT') { await showConflict(reason); draft.finishSave('conflict') }
-      else if (reason.status >= 500) { error.value = '暂时无法确认保存结果，草稿已保留，可使用相同内容重试。'; draft.finishSave('unknown') }
+      else if (reason.status >= 500) { toast.error('暂时无法确认保存结果，草稿已保留，可使用相同内容重试。'); draft.finishSave('unknown') }
       else {
         if (reason.problem.code === 'FISCAL_YEAR_NOT_WRITABLE') years.value = years.value.map((year) => year.year === selectedYear.value ? { ...year, status: 'CLOSED' } : year)
-        error.value = businessErrors[reason.problem.code ?? '']
-          ?? `保存被业务规则拒绝（${reason.problem.code ?? '未知原因'}），数据未写入。`
+        toast.error(businessErrors[reason.problem.code ?? '']
+          ?? `保存被业务规则拒绝（${reason.problem.code ?? '未知原因'}），数据未写入。`)
         draft.finishSave('rejected')
       }
-    } else { error.value = reason instanceof Error ? reason.message : '保存连接中断，可重试保存。'; draft.finishSave('unknown') }
+    } else { toast.error(reason instanceof Error ? reason.message : '保存连接中断，可重试保存。'); draft.finishSave('unknown') }
   } finally { saving.value = false }
 }
 onMounted(() => {

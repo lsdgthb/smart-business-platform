@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { useConfirm } from './confirm'
 import { landingRoute, visibleNavigation } from './permission'
 import { applicationError, clearApplicationError, createApplicationRouter, registerUnsavedChangesGuard, showApplicationError } from './router'
 
 afterEach(() => {
   vi.restoreAllMocks()
+  if (useConfirm().state.open) useConfirm().respond(false)
   window.history.replaceState({}, '', '/')
 })
 
@@ -42,27 +44,30 @@ describe('application navigation', () => {
     expect(navigation.management).toEqual([])
   })
 
-  it('cancels in-app navigation when the user declines to discard an unsaved draft', () => {
+  it('cancels in-app navigation when the user declines to discard an unsaved draft', async () => {
     const router = createApplicationRouter()
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const unregister = registerUnsavedChangesGuard(() => true)
+    const confirm = useConfirm()
 
     const moved = router.navigate('budget')
+    expect(confirm.state.open).toBe(true)
+    expect(confirm.state.message).toContain('未保存草稿')
+    confirm.respond(false)
 
-    expect(moved).toBe(false)
+    expect(await moved).toBe(false)
     expect(router.currentRoute.value.id).toBe('home')
-    expect(confirm).toHaveBeenCalledWith('当前页面有未保存草稿。请先保存，或确认放弃草稿后离开。')
     unregister()
   })
 
-  it('allows navigation after the user explicitly confirms draft discard', () => {
+  it('allows navigation after the user explicitly confirms draft discard', async () => {
     const router = createApplicationRouter()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const unregister = registerUnsavedChangesGuard(() => true)
+    const confirm = useConfirm()
 
     const moved = router.navigate('budget')
+    confirm.respond(true)
 
-    expect(moved).toBe(true)
+    expect(await moved).toBe(true)
     expect(router.currentRoute.value.id).toBe('budget')
     expect(window.location.pathname).toBe('/budget')
     unregister()

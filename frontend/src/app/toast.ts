@@ -36,6 +36,7 @@ export interface ToastApi {
   error: (text: string, duration?: number) => number
   info: (text: string, duration?: number) => number
   dismiss: (id: number) => void
+  clear: () => void
 }
 
 /** Global, framework-free toast singleton. Import anywhere; the <ToastHost/> renders it. */
@@ -46,5 +47,6 @@ export function useToast(): ToastApi {
     error: (text, duration) => push('error', text, duration),
     info: (text, duration) => push('info', text, duration),
     dismiss,
+    clear: () => { for (const id of [...timers.keys()]) dismiss(id); state.items.splice(0) },
   }
 }
