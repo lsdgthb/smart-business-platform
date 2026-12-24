@@ -310,9 +310,9 @@ onBeforeUnmount(() => window.removeEventListener('popstate', onPopState))
       <p v-if="incidentLoading" data-testid="incident-loading" class="message" aria-live="polite">正在读取异常事项。</p>
       <p v-if="!incidentLoading && !incidentError && !incidents.length" data-testid="incident-empty" class="empty">当前筛选下暂无人工登记异常。</p>
       <div v-if="incidents.length" class="data-table-wrap">
-        <table class="data-table"><thead><tr><th>发生日期</th><th>标题</th><th>状态</th><th>类型</th><th>严重度</th><th>预计影响</th><th>操作</th></tr></thead>
+        <table class="data-table"><thead><tr><th>发生日期</th><th class="col-grow">标题</th><th>状态</th><th>类型</th><th>严重度</th><th>预计影响</th><th>操作</th></tr></thead>
           <tbody><tr v-for="incident in incidents" :key="incident.id">
-            <td>{{ incident.occurredOn }}</td><td>{{ incident.title }}</td><td><span class="status-chip">{{ incidentStatusLabel(statusOptions, incident.statusCode) }}</span></td>
+            <td>{{ incident.occurredOn }}</td><td class="col-grow">{{ incident.title }}</td><td><span class="status-chip">{{ incidentStatusLabel(statusOptions, incident.statusCode) }}</span></td>
             <td>{{ incidentTypeLabel(typeOptions, incident.typeCode) }}</td><td>{{ incidentSeverityLabel(severityOptions, incident.severityCode) }}</td>
             <td data-testid="incident-impact">{{ displayImpact(incident.estimatedImpactCents) }}</td>
             <td class="actions"><button type="button" class="link-button" data-testid="incident-view" @click="openDetail(incident)">查看详情</button><button v-if="editable" type="button" class="link-button" data-testid="incident-edit" @click="openEditor(incident)">编辑</button></td>

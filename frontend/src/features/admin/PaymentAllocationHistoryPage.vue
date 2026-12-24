@@ -88,10 +88,10 @@ onMounted(() => { void load() })
       </label>
       <div class="data-table-wrap">
         <table class="data-table">
-          <thead><tr><th scope="col">合同年度</th><th scope="col">合同编号</th><th scope="col">合同名称</th><th scope="col">支付日期</th><th scope="col">实际支付</th><th scope="col">操作</th></tr></thead>
+          <thead><tr><th scope="col">合同年度</th><th scope="col">合同编号</th><th scope="col" class="col-grow">合同名称</th><th scope="col">支付日期</th><th scope="col">实际支付</th><th scope="col">操作</th></tr></thead>
           <tbody>
             <tr v-for="source in filteredSources" :key="source.line.id">
-              <td>{{ source.contract.year }}</td><td>{{ source.contract.contractNumber }}</td><td>{{ source.contract.name }}</td>
+              <td>{{ source.contract.year }}</td><td>{{ source.contract.contractNumber }}</td><td class="col-grow">{{ source.contract.name }}</td>
               <td>{{ source.line.actualPaymentDate ?? '—' }}</td><td class="numeric">{{ money(source.line.paymentAmountCents) }}</td>
               <td class="row-actions"><button type="button" class="link-button" :data-testid="`history-allocation-open-${source.line.id}`" @click="openHistory(source)">查看／撤回</button></td>
             </tr>

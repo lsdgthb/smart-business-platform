@@ -235,10 +235,10 @@ onMounted(() => { void load() })
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="data-table-wrap">
       <table class="data-table" data-testid="user-table">
-        <thead><tr><th>序号</th><th>登录账号</th><th>用户姓名</th><th>用户角色</th><th>操作</th></tr></thead>
+        <thead><tr><th>序号</th><th>登录账号</th><th class="col-grow">用户姓名</th><th>用户角色</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="(user, index) in users" :key="user.id">
-            <td>{{ (page - 1) * pageSize + index + 1 }}</td><td>{{ user.username }}</td><td>{{ user.displayName }}</td><td>{{ user.role }}</td>
+            <td>{{ (page - 1) * pageSize + index + 1 }}</td><td>{{ user.username }}</td><td class="col-grow">{{ user.displayName }}</td><td>{{ user.role }}</td>
             <td class="row-actions">
               <template v-if="user.manageable">
                 <button type="button" class="link-button" :data-testid="`edit-user-${user.username}`" @click="openEdit(user)">编辑</button>

@@ -176,11 +176,11 @@ onMounted(() => { if (canManage.value) void loadUsers() })
     <div v-else-if="users.length" class="data-table-wrap">
       <table class="data-table">
         <thead>
-          <tr><th>用户</th><th>状态</th><th>编辑授权码</th><th>授权截止时间</th><th>操作</th></tr>
+          <tr><th class="col-grow">用户</th><th>状态</th><th>编辑授权码</th><th>授权截止时间</th><th>操作</th></tr>
         </thead>
         <tbody>
           <tr v-for="user in users" :key="user.userId">
-            <td>
+            <td class="col-grow">
               <strong>{{ user.displayName }}</strong>
               <small>{{ user.username }}</small>
             </td>

@@ -101,5 +101,9 @@ table th, table td { border: 1px solid var(--platform-table-line); }
 .data-table .cell-muted, .data-table td.empty { color: var(--platform-muted); font-weight: 400; }
 .data-table td.empty { padding: 28px 14px; text-align: center; white-space: normal; }
 .data-table .status-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--platform-tint); color: #2457ad; font-size: 12px; font-weight: 600; }
+/* 让额外宽度集中到单个文本列，避免所有列被均匀拉伸显得空洞 */
+.data-table th.col-grow, .data-table td.col-grow { width: 100%; white-space: normal; min-width: 12rem; }
+.data-table td.col-grow { font-weight: 500; }
+.data-table .cell-sub { display: block; margin-top: 2px; color: var(--platform-muted); font-size: 12px; font-weight: 400; }
 @media (max-width: 850px) { .data-table { min-width: 620px; font-size: 13px; } .data-table th, .data-table td { padding: 9px 11px; } }
 @media (max-width: 850px) { .sheet-page { padding: 12px 10px; } :root { font-size: 13px; } }

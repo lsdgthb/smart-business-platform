@@ -186,10 +186,10 @@ watch(() => props.type, loadForType)
 
     <div class="data-table-wrap">
       <table class="data-table">
-        <thead><tr><th>业务名称</th><th>上级分类</th><th>有效年度</th><th>状态</th><th v-if="!fixedDirectory">操作</th></tr></thead>
+        <thead><tr><th class="col-grow">业务名称</th><th>上级分类</th><th>有效年度</th><th>状态</th><th v-if="!fixedDirectory">操作</th></tr></thead>
         <tbody>
           <tr v-for="item in items" :key="item.code" :data-testid="`item-${item.code}`">
-            <td><span v-if="fixedDirectory">{{ item.labelRaw }}</span><input v-else v-model="item.labelRaw" :disabled="submitting" :aria-label="`${item.labelRaw} 名称`" /></td>
+            <td class="col-grow"><span v-if="fixedDirectory">{{ item.labelRaw }}</span><input v-else v-model="item.labelRaw" :disabled="submitting" :aria-label="`${item.labelRaw} 名称`" /></td>
             <td>{{ parentLabel(item) }}</td>
             <td>{{ item.effectiveFromYear }}–{{ item.effectiveToYear ?? '长期' }}</td>
             <td><span class="status-chip" :class="item.active ? '' : 'status-off'">{{ item.active ? '启用' : '已停用' }}</span></td>

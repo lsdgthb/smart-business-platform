@@ -177,11 +177,11 @@ onMounted(() => {
 
     <div class="data-table-wrap">
       <table class="data-table">
-        <thead><tr><th>年度</th><th>状态</th><th>操作</th></tr></thead>
+        <thead><tr><th>年度</th><th>状态</th><th class="col-grow">操作</th></tr></thead>
         <tbody>
           <tr v-for="year in years" :key="year.year">
             <td>{{ year.year }}</td><td><span class="status-chip">{{ statusLabel(year.status) }}</span></td>
-            <td class="row-actions">
+            <td class="row-actions col-grow">
               <button
                 v-if="year.status === 'OPEN'"
                 type="button"
