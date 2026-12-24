@@ -15,6 +15,7 @@ const module = ref<Module>('BUDGET')
 const year = ref(String(new Date().getFullYear()))
 const file = ref<File | null>(null)
 const job = ref<ImportJob | null>(null)
+const jobFileName = ref('')
 const preview = ref<ImportPreview | null>(null)
 const error = ref('')
 const working = ref(false)
@@ -25,6 +26,9 @@ const canImportBudget = computed(() => auth.currentUser?.permissions.includes('B
 const canImportContracts = computed(() => auth.currentUser?.permissions.includes('CONTRACT_EDIT') ?? false)
 const canUsePage = computed(() => canImportBudget.value || canImportContracts.value)
 const canSubmit = computed(() => (module.value === 'BUDGET' ? canImportBudget.value : canImportContracts.value) && /^\d{4}$/.test(year.value) && file.value !== null)
+// 已选中一个与当前任务不同的文件但尚未重新上传：此时预检/确认仍会作用于旧任务，必须停用以免误写。
+const staleSelection = computed(() => job.value !== null && job.value.status !== 'CONFIRMED'
+  && file.value !== null && file.value.name !== jobFileName.value)
 const statusText: Record<JobStatus, string> = { UPLOADED: '已上传', INVALID: '预检未通过', VALIDATED: '预检通过', CONFIRMED: '已写入' }
 
 function templateHref() { return `/api/v1/import-export/templates/${module.value}?year=${encodeURIComponent(String(year.value || ''))}` }
@@ -58,11 +62,12 @@ async function upload() {
     const form = new FormData(); form.append('file', file.value)
     confirmationKey.value = null
     job.value = await readJob(await write(`/api/v1/import-jobs?module=${module.value}&year=${year.value}`, form))
+    jobFileName.value = file.value?.name ?? ''
   } catch (reason) { error.value = reason instanceof Error ? reason.message : '文件上传未完成。' } finally { working.value = false }
 }
 
 async function validate() {
-  if (!job.value || working.value) return
+  if (!job.value || working.value || staleSelection.value) return
   error.value = ''; working.value = true
   try { job.value = await readJob(await write(`/api/v1/import-jobs/${job.value.id}/validate`)) } catch (reason) { error.value = reason instanceof Error ? reason.message : '预检未完成。' } finally { working.value = false }
 }
@@ -78,7 +83,7 @@ async function openPreview() {
 }
 
 async function confirm() {
-  if (!job.value || job.value.status !== 'VALIDATED' || working.value) return
+  if (!job.value || job.value.status !== 'VALIDATED' || working.value || staleSelection.value) return
   error.value = ''; working.value = true
   try {
     const key = confirmationKey.value ?? uuid()
@@ -116,9 +121,10 @@ onBeforeUnmount(() => { if (poller !== undefined) window.clearInterval(poller) }
     </section>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <section v-if="job" class="task" aria-live="polite"><header><div><p class="task-label">当前任务</p><h2>{{ job.module === 'BUDGET' ? '年度预算' : '合同履约' }} / {{ job.year }}</h2></div><span :class="['badge', `status-${job.status.toLowerCase()}`]">{{ statusText[job.status] }}</span></header>
-      <dl><div><dt>暂存行</dt><dd>{{ job.rowCount }}</dd></div><div><dt>可确认行</dt><dd>{{ job.validRowCount }}</dd></div><div><dt>问题行</dt><dd>{{ job.errorCount }}</dd></div></dl>
+      <dl><div><dt>来源文件</dt><dd data-testid="task-file-name">{{ jobFileName || '—' }}</dd></div><div><dt>暂存行</dt><dd>{{ job.rowCount }}</dd></div><div><dt>可确认行</dt><dd>{{ job.validRowCount }}</dd></div><div><dt>问题行</dt><dd>{{ job.errorCount }}</dd></div></dl>
+      <p v-if="staleSelection" class="task-error" role="alert">已改选文件「{{ file?.name }}」但尚未上传，下方预检/确认仍针对旧任务「{{ jobFileName }}」，请点「上传并创建任务」后再操作。</p>
       <p v-if="job.errorCount" class="task-error">有 {{ job.errorCount }} 行未通过检查，请查看影响预览或下载错误报告。</p>
-      <footer><button type="button" :disabled="working || job.status === 'CONFIRMED'" @click="validate">运行预检</button><button type="button" @click="openPreview">查看影响预览</button><a v-if="job.errorCount" :href="`/api/v1/import-jobs/${job.id}/errors`">下载错误报告</a><button v-if="job.status === 'VALIDATED'" type="button" class="confirm" :disabled="working" @click="confirm">确认写入 {{ job.validRowCount }} 行</button></footer>
+      <footer><button type="button" :disabled="working || job.status === 'CONFIRMED' || staleSelection" @click="validate">运行预检</button><button type="button" @click="openPreview">查看影响预览</button><a v-if="job.errorCount" :href="`/api/v1/import-jobs/${job.id}/errors`">下载错误报告</a><button v-if="job.status === 'VALIDATED'" type="button" class="confirm" :disabled="working || staleSelection" data-testid="confirm-button" @click="confirm">确认写入 {{ job.validRowCount }} 行</button></footer>
     </section>
     <ImportPreviewDialog v-if="preview" :preview="preview" :year="Number(year)" @close="preview = null" />
   </main>
