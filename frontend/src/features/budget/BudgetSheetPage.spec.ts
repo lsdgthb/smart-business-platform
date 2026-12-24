@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BudgetProject, ContractOption } from '@/api/generated/types.gen'
 import BusinessSheet from '@/components/business-sheet/BusinessSheet.vue'
 import { useToast } from '@/app/toast'
+import { useConfirm } from '@/app/confirm'
 import { useAuthStore } from '@/stores/auth'
 import BudgetContractSelectDialog from './BudgetContractSelectDialog.vue'
 import BudgetSheetPage from './BudgetSheetPage.vue'
@@ -97,6 +98,7 @@ beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)
   useToast().clear()
+  if (useConfirm().state.open) useConfirm().respond(false)
   vi.restoreAllMocks()
   window.history.replaceState({}, '', '/budget')
 })
@@ -342,11 +344,13 @@ describe('BudgetSheetPage DETAIL 整表', () => {
     await wrapper.findComponent(BusinessSheet).vm.$emit('updates', [
       { rowId: 'detail-2', field: 'executionRemarks', value: '仅属于 2026 的草稿' },
     ])
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     fetch.mockResolvedValueOnce(response({ token: 'csrf', headerName: 'X-XSRF-TOKEN' }))
     fetch.mockResolvedValueOnce(response({ items: [], page: { limit: 100, hasNext: false, nextCursor: null } }))
 
     await wrapper.get('[data-testid="budget-year"]').findAll('button')[1]!.trigger('click')
+    await wrapper.vm.$nextTick()
+    expect(useConfirm().state.open).toBe(true)
+    useConfirm().respond(true)
     await flushPromises()
 
     const rows = wrapper.findComponent(BusinessSheet).props('rows') as unknown as BudgetDetailGridRow[]

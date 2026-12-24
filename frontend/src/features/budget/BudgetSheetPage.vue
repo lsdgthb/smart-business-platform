@@ -6,6 +6,7 @@ import { ownershipChoices } from '@/app/dataScopeOwnership'
 import { registerUnsavedChangesGuard } from '@/app/router'
 import { useEditGrant } from '@/app/useEditGrant'
 import { useToast } from '@/app/toast'
+import { useConfirm } from '@/app/confirm'
 import BusinessSheet from '@/components/business-sheet/BusinessSheet.vue'
 import SheetPageHeader from '@/components/business-sheet/SheetPageHeader.vue'
 import type { PasteValidationError, SheetClipboardColumn } from '@/components/business-sheet/useGridClipboard'
@@ -255,8 +256,9 @@ async function loadSheet(): Promise<void> {
     if (isCurrentLoad(sequence, year, controller)) error.value = reason instanceof Error ? reason.message : '预算整表暂时无法读取。'
   } finally { if (isCurrentLoad(sequence, year, controller)) loading.value = false }
 }
-function requestYearChange(requested: number): void {
-  if (requested === selectedYear.value || (hasUnsavedChanges() && !window.confirm('切换年度会放弃当前未保存草稿，是否继续？'))) return
+async function requestYearChange(requested: number): Promise<void> {
+  if (requested === selectedYear.value) return
+  if (hasUnsavedChanges() && !await useConfirm().ask('切换年度会放弃当前未保存草稿，是否继续？', { title: '切换年度', confirmText: '放弃并切换', cancelText: '取消', tone: 'danger' })) return
   clearSheetForLoad(); selectedYear.value = requested; void loadSheet()
 }
 function applyUpdates(updates: Array<{ rowId: string; field: string; value: unknown }>): void {
